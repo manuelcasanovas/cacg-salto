@@ -1,0 +1,64 @@
+# Planilla + Apps Script de Compañía Store
+
+La planilla de Google Sheets es el panel de administración de la tienda. Desde ahí el encargado:
+
+- carga los productos, precios, stock y fotos;
+- recibe los pedidos que llegan desde la web;
+- cambia el estado de cada pedido.
+
+## 1. Puesta en marcha (una sola vez)
+
+1. Crear una planilla nueva en el Google Drive del club, por ejemplo "Compañía Store".
+2. Abrir **Extensiones → Apps Script**, borrar el contenido de `Código.gs` y pegar todo [`Code.gs`](Code.gs). Guardar.
+3. Elegir la función **`configurarPlanilla`** en el selector y tocar **Ejecutar**. Google va a pedir permisos (planillas, correo y triggers): aceptarlos con la cuenta del club. La función:
+   - crea las pestañas `Productos`, `Pedidos`, `Items` y `Config`, con encabezados, desplegables, colores y fórmulas;
+   - crea el trigger que cada hora cancela los pedidos sin seña vencidos;
+   - genera una **clave secreta**. Para verla: **Ver → Registros** (o "Registro de ejecución"). Copiarla, porque va en Vercel.
+4. Completar la pestaña **Config**: alias, CBU, titular, porcentaje de seña, horas de vencimiento y el mail del encargado (le llega un aviso por cada pedido).
+5. **Implementar → Nueva implementación → Tipo: Aplicación web**:
+   - Ejecutar como: **Yo** (la cuenta del club)
+   - Quién tiene acceso: **Cualquier usuario**
+   - Copiar la URL que termina en `/exec`.
+
+   > La URL es pública, pero sin la clave secreta no devuelve nada ni acepta pedidos. La clave vive solo en Vercel; el navegador del comprador nunca la ve.
+6. En Vercel (o en `web/.env.local` para probar en tu compu) cargar:
+   ```
+   APPS_SCRIPT_URL=https://script.google.com/macros/s/XXXX/exec
+   APPS_SCRIPT_SECRET=la-clave-del-paso-3
+   ```
+
+> Cada vez que se modifique `Code.gs` hay que ir a **Implementar → Administrar implementaciones → editar → Versión: nueva**. Si no, la web sigue usando la versión vieja.
+
+## 2. Pestaña Productos (una fila por producto **y talle**)
+
+| SKU | Producto | Slug | Categoría | Talle | Precio | Precio_Socio | Stock_Inicial | Vendidas | Stock_Disponible | A_Pedido | Personalizable | Activo | Imagen_URL | Descripción | Orden |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CAM26-S | Camiseta Titular 2026 | camiseta-titular-2026 | Camisetas | S | 45000 | 40500 | 5 | *(auto)* | *(auto)* | ☐ | ☑ | ☑ | link de Drive | Nueva armadura… | 1 |
+| CAM26-M | Camiseta Titular 2026 | camiseta-titular-2026 | Camisetas | M | 45000 | 40500 | 8 | *(auto)* | *(auto)* | ☐ | ☑ | ☑ | | | 1 |
+| GORRA-U | Gorra Oficial | gorra-oficial | Accesorios | Único | 18000 | 16200 | 10 | *(auto)* | *(auto)* | ☐ | ☐ | ☑ | link de Drive | | 3 |
+
+- **SKU:** código único de cada talle (por ejemplo `CAM26-M`). No cambiarlo después de que haya pedidos con ese código.
+- **Slug:** el mismo para todos los talles de un producto. Es la dirección en la web: `/tienda/camiseta-titular-2026`. Va en minúsculas, sin espacios ni acentos.
+- **Precio_Socio:** si queda vacío, el socio paga el precio normal.
+- **Vendidas** y **Stock_Disponible** son fórmulas: **no se editan**. Solo se descuentan los pedidos en `SEÑADO` o `ENTREGADO`.
+- **A_Pedido ☑:** para prendas que se fabrican por tanda. Nunca se agotan.
+- **Personalizable ☑:** el comprador puede pedir nombre y número.
+- **Activo ☐:** oculta el producto de la web sin borrarlo.
+- **Imagen_URL:** en Drive, clic derecho sobre la foto → Compartir → "Cualquier persona con el enlace" → Copiar enlace, y pegarlo acá. La web lo convierte sola. Se pueden poner varias fotos separadas por coma. Alcanza con cargarlas en la primera fila de cada producto.
+- **Colores:** el stock negativo se pinta en **rojo** (se vendió de más: revisar antes de confirmar otra seña). Cuando quedan 2 o menos, en **amarillo**.
+- **Reponer stock:** sumar las unidades nuevas al `Stock_Inicial`.
+
+## 3. Pestaña Pedidos: el día a día del encargado
+
+Cada pedido de la web entra como una fila nueva en **PENDIENTE_SEÑA** (amarillo), con un número `CACG-0001`. El comprador manda el comprobante por WhatsApp con ese número.
+
+1. Llega la transferencia: cambiar **Estado** a **SEÑADO** (verde). Recién ahí baja el stock de la web.
+2. Si puso número de socio, comprobar que esté al día y tildar **Socio_Verificado**. Si no está al día, cobrarle la diferencia al precio normal.
+3. Cuando retira la prenda: **ENTREGADO** (azul).
+4. Si no señó en 24 hs, el sistema lo pasa solo a **CANCELADO** (rojo). También se puede cancelar a mano.
+
+La pestaña **Items** tiene una fila por prenda y copia sola el estado del pedido. No hace falta tocarla.
+
+## 4. Cuánto tardan los cambios en verse en la web
+
+Los precios, fotos, stock y productos nuevos aparecen en la web en menos de 2 minutos aproximadamente. Los pedidos nuevos llegan a la planilla al instante.

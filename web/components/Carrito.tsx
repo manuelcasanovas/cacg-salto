@@ -1,0 +1,308 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { carrito, useCarrito } from "@/lib/cart";
+import { pesos } from "@/lib/estado-stock";
+import type { PedidoConfirmado, PedidoError } from "@/lib/tipos";
+import { linkWhatsApp, mensajePedido } from "@/lib/whatsapp";
+import { FotoProducto } from "./FotoProducto";
+
+type Confirmacion = { pedido: PedidoConfirmado; nombre: string; nroSocio: string };
+
+export function Carrito() {
+  const items = useCarrito();
+  const [nombre, setNombre] = useState("");
+  const [telefono, setTelefono] = useState("");
+  const [nroSocio, setNroSocio] = useState("");
+  const [notas, setNotas] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null);
+
+  if (confirmacion) return <PedidoListo {...confirmacion} />;
+
+  const esSocio = nroSocio.trim().length > 0;
+  const total = items.reduce((s, i) => s + (esSocio ? i.precioSocio : i.precio) * i.cantidad, 0);
+
+  async function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setEnviando(true);
+    const website = (new FormData(e.currentTarget).get("website") as string) ?? "";
+    try {
+      const res = await fetch("/api/pedido", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cliente: { nombre, telefono, nroSocio: nroSocio.trim() },
+          items: items.map((i) => ({ sku: i.sku, cantidad: i.cantidad, personalizacion: i.personalizacion ?? "" })),
+          notas,
+          website,
+        }),
+      });
+      const data = (await res.json()) as PedidoConfirmado | PedidoError;
+      if (!data.ok) {
+        setError(data.error);
+        return;
+      }
+      setConfirmacion({ pedido: data, nombre, nroSocio: nroSocio.trim() });
+      carrito.vaciar();
+      window.scrollTo({ top: 0 });
+    } catch {
+      setError("No pudimos conectar. Revisá tu conexión y probá de nuevo.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="rounded-2xl bg-white p-10 text-center shadow-sm ring-1 ring-verde-100">
+        <h1 className="font-display text-3xl font-bold uppercase text-verde-900">Tu carrito está vacío</h1>
+        <p className="mt-2 text-tinta/70">Mirá la indumentaria oficial y armá tu pedido.</p>
+        <Link
+          href="/tienda"
+          className="mt-6 inline-block rounded-full bg-verde-800 px-6 py-3 font-semibold text-white hover:bg-verde-700"
+        >
+          Ir a la tienda
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <h1 className="mb-6 font-display text-4xl font-bold uppercase text-verde-900">Tu pedido</h1>
+      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+        <ul className="space-y-3">
+          {items.map((i, idx) => (
+            <li
+              key={`${i.sku}-${i.personalizacion ?? ""}`}
+              className="flex gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-verde-100"
+            >
+              <div className="w-24 shrink-0 overflow-hidden rounded-lg">
+                <FotoProducto compacto sizes="96px" src={i.imagen} alt={i.nombre} />
+              </div>
+              <div className="flex flex-1 flex-col">
+                <Link href={`/tienda/${i.slug}`} className="font-display text-lg font-bold uppercase text-verde-900 hover:underline">
+                  {i.nombre}
+                </Link>
+                <p className="text-sm text-tinta/70">
+                  Talle {i.talle}
+                  {i.personalizacion && <> · “{i.personalizacion}”</>}
+                </p>
+                <div className="mt-auto flex items-center justify-between gap-3 pt-2">
+                  <div className="flex items-center rounded-lg border border-verde-100">
+                    <button
+                      type="button"
+                      className="px-3 py-1 font-bold text-verde-800"
+                      onClick={() => carrito.cambiarCantidad(idx, i.cantidad - 1)}
+                      aria-label={`Restar uno de ${i.nombre}`}
+                    >
+                      −
+                    </button>
+                    <span className="w-6 text-center text-sm font-semibold">{i.cantidad}</span>
+                    <button
+                      type="button"
+                      className="px-3 py-1 font-bold text-verde-800"
+                      onClick={() => carrito.cambiarCantidad(idx, i.cantidad + 1)}
+                      aria-label={`Sumar uno de ${i.nombre}`}
+                    >
+                      +
+                    </button>
+                  </div>
+                  <span className="font-semibold">{pesos((esSocio ? i.precioSocio : i.precio) * i.cantidad)}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => carrito.quitar(idx)}
+                className="self-start text-tinta/40 hover:text-red-600"
+                aria-label={`Quitar ${i.nombre}`}
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <form onSubmit={enviar} className="h-fit space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-verde-100">
+          <h2 className="font-display text-xl font-bold uppercase text-verde-900">Tus datos</h2>
+          <Campo label="Nombre y apellido" value={nombre} onChange={setNombre} required autoComplete="name" />
+          <Campo
+            label="Teléfono / WhatsApp"
+            value={telefono}
+            onChange={setTelefono}
+            required
+            type="tel"
+            autoComplete="tel"
+            placeholder="2474 15..."
+          />
+          <Campo
+            label="N° de socio (opcional)"
+            value={nroSocio}
+            onChange={setNroSocio}
+            hint="Con tu número ves el precio de socio. Se verifica que estés al día al confirmar la seña."
+          />
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold text-verde-900">Notas (opcional)</span>
+            <textarea
+              value={notas}
+              onChange={(e) => setNotas(e.target.value)}
+              maxLength={300}
+              rows={2}
+              className="w-full rounded-lg border-2 border-verde-100 px-3 py-2 outline-none focus:border-verde-500"
+            />
+          </label>
+          {/* Honeypot anti-bots: invisible para personas */}
+          <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+
+          <div className="border-t border-verde-100 pt-4">
+            <div className="flex justify-between text-lg font-bold">
+              <span>Total{esSocio && " (socio)"}</span>
+              <span>{pesos(total)}</span>
+            </div>
+            <div className="flex justify-between text-sm text-tinta/70">
+              <span>Seña 50% para reservar</span>
+              <span>{pesos(Math.ceil(total / 2))}</span>
+            </div>
+          </div>
+
+          {error && (
+            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={enviando}
+            className="w-full rounded-full bg-verde-800 px-6 py-3.5 font-semibold text-white transition hover:bg-verde-700 disabled:opacity-60"
+          >
+            {enviando ? "Enviando pedido…" : "Confirmar pedido"}
+          </button>
+          <p className="text-center text-xs text-tinta/60">
+            Después te mostramos los datos para transferir la seña y el botón para avisarnos por WhatsApp.
+          </p>
+        </form>
+      </div>
+    </>
+  );
+}
+
+function Campo({
+  label,
+  value,
+  onChange,
+  hint,
+  ...rest
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  hint?: string;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-semibold text-verde-900">{label}</span>
+      <input
+        {...rest}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-lg border-2 border-verde-100 px-3 py-2 outline-none focus:border-verde-500"
+      />
+      {hint && <span className="mt-1 block text-xs text-tinta/60">{hint}</span>}
+    </label>
+  );
+}
+
+function PedidoListo({ pedido, nombre, nroSocio }: Confirmacion) {
+  const [copiado, setCopiado] = useState<string | null>(null);
+  const wa = linkWhatsApp(mensajePedido(pedido, nombre, nroSocio));
+
+  async function copiar(valor: string) {
+    await navigator.clipboard.writeText(valor);
+    setCopiado(valor);
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl rounded-2xl bg-white p-8 shadow-sm ring-1 ring-verde-100">
+      <p className="text-4xl" aria-hidden>
+        💚
+      </p>
+      <h1 className="mt-2 font-display text-3xl font-bold uppercase text-verde-900">¡Pedido recibido!</h1>
+      <p className="mt-1 text-tinta/70">
+        Número de pedido: <strong className="text-verde-800">{pedido.pedidoId}</strong>
+      </p>
+
+      <ul className="mt-6 divide-y divide-verde-100 border-y border-verde-100">
+        {pedido.items.map((i) => (
+          <li key={`${i.sku}-${i.personalizacion}`} className="flex justify-between gap-3 py-2 text-sm">
+            <span>
+              {i.cantidad}× {i.producto} ({i.talle}){i.personalizacion && ` — ${i.personalizacion}`}
+            </span>
+            <span className="font-semibold">{pesos(i.subtotal)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex justify-between text-lg font-bold">
+        <span>Total{pedido.esSocio && " (precio socio)"}</span>
+        <span>{pesos(pedido.total)}</span>
+      </div>
+
+      <div className="mt-6 rounded-xl bg-verde-100 p-5">
+        <p className="font-display text-lg font-bold uppercase text-verde-900">
+          Transferí la seña de {pesos(pedido.sena)}
+        </p>
+        <dl className="mt-3 space-y-2 text-sm">
+          {[
+            ["Alias", pedido.alias],
+            ["CBU", pedido.cbu],
+            ["Titular", pedido.titular],
+          ]
+            .filter(([, v]) => v)
+            .map(([k, v]) => (
+              <div key={k} className="flex items-center justify-between gap-3">
+                <dt className="text-tinta/70">{k}</dt>
+                <dd className="flex items-center gap-2 font-mono font-semibold">
+                  {v}
+                  {k !== "Titular" && (
+                    <button
+                      type="button"
+                      onClick={() => copiar(v)}
+                      className="rounded bg-white px-2 py-0.5 font-sans text-xs text-verde-800 ring-1 ring-verde-300"
+                    >
+                      {copiado === v ? "¡Copiado!" : "Copiar"}
+                    </button>
+                  )}
+                </dd>
+              </div>
+            ))}
+        </dl>
+      </div>
+
+      <p className="mt-4 rounded-lg border-l-4 border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
+        Tu pedido queda reservado una vez enviado el comprobante de seña dentro de las próximas{" "}
+        {pedido.horasVencimiento} hs. Pasado ese plazo se cancela automáticamente.
+      </p>
+
+      <a
+        href={wa}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-6 flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 py-3.5 font-semibold text-white hover:brightness-95"
+      >
+        Enviar pedido y comprobante por WhatsApp
+      </a>
+      {nroSocio && (
+        <p className="mt-3 text-center text-xs text-tinta/60">
+          Aplicamos el precio de socio. Lo verificamos al confirmar la seña.
+        </p>
+      )}
+      <Link href="/tienda" className="mt-4 block text-center text-sm font-semibold text-verde-700 hover:underline">
+        Seguir mirando la tienda
+      </Link>
+    </div>
+  );
+}
