@@ -1,5 +1,8 @@
 import type { FilaProducto } from "./tipos";
 
+/** Porcentaje de seña del modo demo (en producción sale de la pestaña Config). */
+export const PORCENTAJE_SENA_DEMO = 50;
+
 /**
  * Catálogo de ejemplo para desarrollar sin la planilla (USE_MOCK=1 o sin APPS_SCRIPT_URL).
  * Precios y stock son INVENTADOS: los reales los carga el club en Google Sheets.

@@ -17,6 +17,19 @@ function limitado(ip: string) {
   return recientes.length > MAX_PEDIDOS;
 }
 
+// El Apps Script espera hasta 20 s el bloqueo de la planilla: más que eso es que algo anda mal.
+const TIMEOUT_MS = 25_000;
+
+const MSJ_REINTENTAR = "No pudimos registrar el pedido. Probá de nuevo o escribinos por WhatsApp.";
+const MSJ_TIMEOUT =
+  "El sistema está tardando más de lo normal. Probá de nuevo en un momento: si el pedido ya había entrado, no se duplica.";
+
+/** Errores del Apps Script que no tienen sentido para el comprador (configuración, cuotas de Google, etc.). */
+const ERROR_INTERNO = /no autorizado|lock|timeout|exception|service|servicio|cuota|quota/i;
+
+/** Respuesta de error del Apps Script. `cliente` (desde la versión con idempotencia) marca los errores para el comprador. */
+type ErrorAppsScript = PedidoError & { cliente?: boolean };
+
 function error(mensaje: string, status: number) {
   return Response.json({ ok: false, error: mensaje } satisfies PedidoError, { status });
 }
@@ -55,12 +68,22 @@ export async function POST(request: Request) {
       body: JSON.stringify({ ...pedido, secret: process.env.APPS_SCRIPT_SECRET }),
       redirect: "follow",
       cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    const data = (await res.json()) as PedidoConfirmado | PedidoError;
-    if (!data.ok) return error(data.error, 409);
+    const data = (await res.json()) as PedidoConfirmado | ErrorAppsScript;
+    if (!data.ok) {
+      const esDelComprador = data.cliente ?? !ERROR_INTERNO.test(data.error);
+      if (esDelComprador) return error(data.error, 409);
+      console.error("El Apps Script rechazó el pedido:", data.error);
+      return error(MSJ_REINTENTAR, 502);
+    }
     return Response.json(data);
   } catch (e) {
+    if (e instanceof DOMException && e.name === "TimeoutError") {
+      console.error(`El Apps Script no respondió en ${TIMEOUT_MS / 1000} s`);
+      return error(MSJ_TIMEOUT, 504);
+    }
     console.error("Error enviando pedido al Apps Script:", e);
-    return error("No pudimos registrar el pedido. Probá de nuevo o escribinos por WhatsApp.", 502);
+    return error(MSJ_REINTENTAR, 502);
   }
 }

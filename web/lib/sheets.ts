@@ -1,27 +1,53 @@
 import { cacheLife } from "next/cache";
 import { listaImagenes } from "./drive";
-import { MOCK_FILAS } from "./mock-productos";
+import { MOCK_FILAS, PORCENTAJE_SENA_DEMO } from "./mock-productos";
 import type { FilaProducto, Producto } from "./tipos";
 
 export function usaMock() {
   return process.env.USE_MOCK === "1" || !process.env.APPS_SCRIPT_URL;
 }
 
-/** Filas crudas de la pestaña Productos (cacheadas ~2 min, perfil "catalogo"). */
-export async function getFilas(): Promise<FilaProducto[]> {
+type Catalogo = {
+  filas: FilaProducto[];
+  /** Puede faltar si el Apps Script publicado es anterior a este campo. */
+  porcentajeSena?: number;
+};
+
+/** Catálogo crudo de la pestaña Productos más la config pública (cacheado ~2 min, perfil "catalogo"). */
+async function getCatalogo(): Promise<Catalogo> {
   "use cache";
   cacheLife("catalogo");
 
-  if (usaMock()) return MOCK_FILAS;
+  if (usaMock()) return { filas: MOCK_FILAS, porcentajeSena: PORCENTAJE_SENA_DEMO };
 
   const url = new URL(process.env.APPS_SCRIPT_URL!);
   url.searchParams.set("action", "productos");
   url.searchParams.set("secret", process.env.APPS_SCRIPT_SECRET ?? "");
-  const res = await fetch(url, { redirect: "follow" });
+  const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`Apps Script respondió ${res.status}`);
-  const data = (await res.json()) as { ok: boolean; productos?: FilaProducto[]; error?: string };
+  const data = (await res.json()) as {
+    ok: boolean;
+    productos?: FilaProducto[];
+    porcentajeSena?: number;
+    error?: string;
+  };
   if (!data.ok || !data.productos) throw new Error(data.error ?? "Respuesta inválida del Apps Script");
-  return data.productos;
+  const pct = Number(data.porcentajeSena);
+  return { filas: data.productos, porcentajeSena: pct > 0 && pct <= 100 ? pct : undefined };
+}
+
+/** Filas crudas de la pestaña Productos. */
+export async function getFilas(): Promise<FilaProducto[]> {
+  return (await getCatalogo()).filas;
+}
+
+/** Porcentaje de seña configurado en la planilla, o undefined si no se pudo saber. */
+export async function getPorcentajeSena(): Promise<number | undefined> {
+  try {
+    return (await getCatalogo()).porcentajeSena;
+  } catch {
+    return undefined;
+  }
 }
 
 export function agrupar(filas: FilaProducto[]): Producto[] {
