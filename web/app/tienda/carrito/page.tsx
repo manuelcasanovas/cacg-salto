@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Carrito } from "@/components/Carrito";
-import { getPorcentajeSena } from "@/lib/sheets";
+import { getCondicionesSena } from "@/lib/sheets";
 
 export const metadata: Metadata = { title: "Carrito", robots: { index: false } };
 
 async function CarritoConSena() {
-  return <Carrito porcentajeSena={await getPorcentajeSena()} />;
+  return <Carrito {...await getCondicionesSena()} />;
 }
 
 export default function CarritoPage() {

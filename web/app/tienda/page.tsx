@@ -116,7 +116,7 @@ export default function TiendaPage() {
         <ol className="mx-auto grid max-w-6xl gap-4 px-4 py-6 text-sm sm:grid-cols-3">
           {[
             ["1", "Armá tu pedido", "Elegí productos, talles y personalización."],
-            ["2", "Señá el 50%", "Transferí y mandá el comprobante por WhatsApp."],
+            ["2", "Señá el 50%", "Transferí en las horas siguientes, tocá “Ya transferí la seña” y mandá el comprobante por WhatsApp."],
             ["3", "Retirá en la sede", CLUB.tienda.horario],
           ].map(([n, t, d]) => (
             <li key={n} className="flex gap-3">

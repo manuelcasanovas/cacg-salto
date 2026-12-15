@@ -5,8 +5,13 @@
  * Ver apps-script/README.md para la puesta en marcha.
  *
  * Endpoints (Web App):
- *   GET  ?action=productos&secret=XXX   -> catálogo con stock disponible y % de seña
+ *   GET  ?action=productos&secret=XXX   -> catálogo con stock disponible, % de seña y plazo
  *   POST {secret, cliente, items, notas, idempotencia} -> crea un pedido en PENDIENTE_SEÑA
+ *   POST {secret, action: 'informarPago', pedidoId, clave} -> el cliente avisa que transfirió:
+ *        el pedido pasa a PAGO_INFORMADO y deja de vencer hasta que el encargado lo verifique
+ *
+ * Estados: PENDIENTE_SEÑA (vence a las Horas_Vencimiento) -> PAGO_INFORMADO (no vence) ->
+ * SEÑADO -> ENTREGADO, o CANCELADO. Todos menos CANCELADO reservan stock.
  *
  * Los errores pensados para el comprador (sin stock, datos faltantes...) vuelven con
  * cliente: true; el resto (clave incorrecta, fallas de Google) con cliente: false.
@@ -17,7 +22,7 @@ var HOJA_PEDIDOS = 'Pedidos';
 var HOJA_ITEMS = 'Items';
 var HOJA_CONFIG = 'Config';
 
-var ESTADOS = ['PENDIENTE_SEÑA', 'SEÑADO', 'ENTREGADO', 'CANCELADO'];
+var ESTADOS = ['PENDIENTE_SEÑA', 'PAGO_INFORMADO', 'SEÑADO', 'ENTREGADO', 'CANCELADO'];
 
 var COLS_PRODUCTOS = [
   'SKU', 'Producto', 'Slug', 'Categoría', 'Talle', 'Precio', 'Precio_Socio',
@@ -26,7 +31,7 @@ var COLS_PRODUCTOS = [
 ];
 var COLS_PEDIDOS = [
   'Pedido_ID', 'Fecha', 'Nombre', 'Teléfono', 'N°_Socio', 'Socio_Verificado',
-  'Total', 'Seña', 'Estado', 'Notas'
+  'Total', 'Seña', 'Estado', 'Notas', 'Clave_Web'
 ];
 var COLS_ITEMS = [
   'Pedido_ID', 'SKU', 'Producto', 'Talle', 'Personalización', 'Cantidad',
@@ -37,6 +42,7 @@ var FILAS_FORMULA = 300; // filas de Productos con fórmulas precargadas
 
 var CACHE_CATALOGO = 'catalogo';
 var CACHE_SEG_PEDIDO = 6 * 3600; // cuánto se recuerda un pedido por su clave de idempotencia (máx. de CacheService)
+var HORAS_VENCIMIENTO_DEFECTO = 3;
 
 // ---------------------------------------------------------------- HTTP
 
@@ -45,7 +51,12 @@ function doGet(e) {
     validarSecreto_(e.parameter.secret);
     if (e.parameter.action === 'productos') {
       var catalogo = leerCatalogoCache_();
-      return json_({ ok: true, productos: catalogo.productos, porcentajeSena: catalogo.porcentajeSena });
+      return json_({
+        ok: true,
+        productos: catalogo.productos,
+        porcentajeSena: catalogo.porcentajeSena,
+        horasVencimiento: catalogo.horasVencimiento
+      });
     }
     return json_({ ok: false, error: 'Acción desconocida' });
   } catch (err) {
@@ -57,6 +68,7 @@ function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents);
     validarSecreto_(body.secret);
+    if (body.action === 'informarPago') return json_(informarPago_(body));
     return json_(crearPedido_(body));
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err), cliente: !!err.cliente });
@@ -123,11 +135,12 @@ function crearPedido_(body) {
     var porcentaje = porcentajeSena_(config);
     var sena = Math.ceil(total * porcentaje / 100);
     var pedidoId = siguienteId_();
+    var claveWeb = Utilities.getUuid().replace(/-/g, '');
     var ss = libro_();
 
     var hojaPedidos = ss.getSheetByName(HOJA_PEDIDOS);
     hojaPedidos.appendRow([
-      pedidoId, new Date(), nombre, telefono, nroSocio, false, total, sena, 'PENDIENTE_SEÑA', notas
+      pedidoId, new Date(), nombre, telefono, nroSocio, false, total, sena, 'PENDIENTE_SEÑA', notas, claveWeb
     ]);
     hojaPedidos.getRange(hojaPedidos.getLastRow(), 6).insertCheckboxes();
 
@@ -151,9 +164,11 @@ function crearPedido_(body) {
       alias: config.Alias || '',
       cbu: config.CBU || '',
       titular: config.Titular || '',
-      horasVencimiento: Number(config.Horas_Vencimiento) || 24
+      horasVencimiento: horasVencimiento_(config),
+      claveWeb: claveWeb
     };
     if (clave) cache.put(clave, JSON.stringify(respuesta), CACHE_SEG_PEDIDO);
+    cache.remove(CACHE_CATALOGO); // el pedido ya reserva stock
 
     // El aviso va al final: si falla el mail, el pedido ya quedó grabado y recordado.
     try {
@@ -162,6 +177,48 @@ function crearPedido_(body) {
       console.error('No se pudo avisar al encargado del pedido ' + pedidoId + ': ' + err);
     }
     return respuesta;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * El cliente avisa desde la web que ya transfirió la seña. Solo puede hacerlo quien tiene
+ * la Clave_Web que se le devolvió al crear el pedido (el navegador que lo hizo).
+ */
+function informarPago_(body) {
+  var pedidoId = String(body.pedidoId || '');
+  var claveWeb = String(body.clave || '');
+  if (!/^CACG-\d{4,}$/.test(pedidoId) || !/^\w{16,64}$/.test(claveWeb)) throw errorCliente_('Pedido inválido');
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw errorCliente_('El sistema está ocupado. Probá de nuevo en un momento.');
+  try {
+    var hoja = libro_().getSheetByName(HOJA_PEDIDOS);
+    var datos = hoja.getDataRange().getValues();
+    for (var i = 1; i < datos.length; i++) {
+      if (datos[i][0] !== pedidoId) continue;
+      if (String(datos[i][10]) !== claveWeb) throw errorCliente_('Pedido inválido');
+      var estado = datos[i][8];
+      if (estado === 'CANCELADO') {
+        throw errorCliente_('El pedido ' + pedidoId + ' venció porque no se avisó la transferencia a tiempo. ' +
+          'Si ya transferiste, escribinos por WhatsApp con el comprobante y lo reactivamos si queda stock.');
+      }
+      if (estado === 'PENDIENTE_SEÑA') {
+        hoja.getRange(i + 1, 9).setValue('PAGO_INFORMADO');
+        var nota = datos[i][9] ? datos[i][9] + ' · ' : '';
+        hoja.getRange(i + 1, 10).setValue(nota + 'Pago informado por la web el ' +
+          Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM HH:mm'));
+        estado = 'PAGO_INFORMADO';
+        try {
+          avisarPagoInformado_(leerConfig_(), pedidoId, datos[i][2], datos[i][7]);
+        } catch (e) {
+          console.error('No se pudo avisar el pago del pedido ' + pedidoId + ': ' + e);
+        }
+      }
+      return { ok: true, pedidoId: pedidoId, estado: estado };
+    }
+    throw errorCliente_('No encontramos el pedido ' + pedidoId);
   } finally {
     lock.releaseLock();
   }
@@ -185,7 +242,19 @@ function avisarEncargado_(config, id, nombre, telefono, socio, lineas, total, se
     'Nuevo pedido ' + id + ' — Compañía Store',
     'Cliente: ' + nombre + '\nTeléfono: ' + telefono + '\nN° socio: ' + (socio || '-') +
     '\n\n' + detalle + '\n\nTotal: $' + total + '\nSeña: $' + sena +
-    '\n\nEstado: PENDIENTE_SEÑA. Cuando llegue el comprobante, cambialo a SEÑADO en la planilla.'
+    '\n\nEstado: PENDIENTE_SEÑA. Si en ' + horasVencimiento_(config) + ' hs el cliente no avisa ' +
+    'que transfirió, se cancela solo. Cuando verifiques la seña, cambialo a SEÑADO en la planilla.'
+  );
+}
+
+function avisarPagoInformado_(config, id, nombre, sena) {
+  if (!config.Email_Encargado) return;
+  MailApp.sendEmail(
+    config.Email_Encargado,
+    'Pago informado ' + id + ' — Compañía Store',
+    nombre + ' avisó desde la web que transfirió la seña de $' + sena + ' del pedido ' + id + '.\n\n' +
+    'El pedido quedó en PAGO_INFORMADO: ya no vence solo y mantiene el stock reservado. ' +
+    'Cuando verifiques la transferencia, pasalo a SEÑADO; si la plata no llegó, a CANCELADO.'
   );
 }
 
@@ -195,7 +264,12 @@ function leerCatalogoCache_() {
   var cache = CacheService.getScriptCache();
   var hit = cache.get(CACHE_CATALOGO);
   if (hit) return JSON.parse(hit);
-  var catalogo = { productos: leerProductos_(), porcentajeSena: porcentajeSena_(leerConfig_()) };
+  var config = leerConfig_();
+  var catalogo = {
+    productos: leerProductos_(),
+    porcentajeSena: porcentajeSena_(config),
+    horasVencimiento: horasVencimiento_(config)
+  };
   cache.put(CACHE_CATALOGO, JSON.stringify(catalogo), 60);
   return catalogo;
 }
@@ -203,6 +277,11 @@ function leerCatalogoCache_() {
 function porcentajeSena_(config) {
   var n = Number(config.Porcentaje_Seña);
   return n > 0 && n <= 100 ? n : 50;
+}
+
+function horasVencimiento_(config) {
+  var n = Number(config.Horas_Vencimiento);
+  return n > 0 ? n : HORAS_VENCIMIENTO_DEFECTO;
 }
 
 function leerProductos_() {
@@ -244,10 +323,13 @@ function leerConfig_() {
 
 // ---------------------------------------------------------------- Triggers
 
-/** Trigger por tiempo (cada hora): cancela pedidos sin seña vencidos. */
+/**
+ * Trigger por tiempo (cada 15 min): cancela los pedidos en PENDIENTE_SEÑA vencidos.
+ * Los PAGO_INFORMADO no se tocan: los decide el encargado.
+ */
 function cancelarVencidos() {
   var config = leerConfig_();
-  var horas = Number(config.Horas_Vencimiento) || 24;
+  var horas = horasVencimiento_(config);
   var limite = Date.now() - horas * 3600 * 1000;
   var hoja = libro_().getSheetByName(HOJA_PEDIDOS);
   var datos = hoja.getDataRange().getValues();
@@ -256,7 +338,7 @@ function cancelarVencidos() {
     if (datos[i][8] === 'PENDIENTE_SEÑA' && fecha instanceof Date && fecha.getTime() < limite) {
       hoja.getRange(i + 1, 9).setValue('CANCELADO');
       var nota = datos[i][9] ? datos[i][9] + ' · ' : '';
-      hoja.getRange(i + 1, 10).setValue(nota + 'Cancelado automático: sin seña en ' + horas + ' hs');
+      hoja.getRange(i + 1, 10).setValue(nota + 'Cancelado automático: no avisó la seña en ' + horas + ' hs');
     }
   }
   CacheService.getScriptCache().remove(CACHE_CATALOGO);
@@ -271,7 +353,7 @@ function onEdit() {
 
 /**
  * Ejecutar UNA vez desde el editor: crea las pestañas, encabezados,
- * desplegables, colores, fórmulas de stock y el trigger horario.
+ * desplegables, colores, fórmulas de stock y el trigger de vencimiento.
  */
 function configurarPlanilla() {
   var ss = libro_();
@@ -279,17 +361,19 @@ function configurarPlanilla() {
   var prod = hoja_(ss, HOJA_PRODUCTOS, COLS_PRODUCTOS);
   var n = FILAS_FORMULA;
   // Fórmula relativa a la fila 2: setFormula la ajusta sola en cada fila del rango.
+  // Vendidas = unidades en pedidos de cualquier estado menos CANCELADO (el pedido reserva).
   prod.getRange(2, 9, n, 1).setFormula(
-    '=IF(A2="","",SUMIFS(Items!F:F,Items!B:B,A2,Items!I:I,"SEÑADO")' +
-    '+SUMIFS(Items!F:F,Items!B:B,A2,Items!I:I,"ENTREGADO"))'
+    '=IF(A2="","",SUMIFS(Items!F:F,Items!B:B,A2)' +
+    '-SUMIFS(Items!F:F,Items!B:B,A2,Items!I:I,"CANCELADO"))'
   );
   prod.getRange(2, 10, n, 1).setFormula('=IF(A2="","",H2-I2)');
   prod.getRange(2, 11, n, 3).insertCheckboxes(); // A_Pedido, Personalizable, Activo
   prod.getRange(2, 6, n, 2).setNumberFormat('$ #,##0');
   prod.getRange(1, 9, 1, 2).setBackground('#d9ead3').setNote('Columna calculada: no editar');
+  prod.getRange(1, 9).setNote('Columna calculada: unidades en pedidos no cancelados (reservadas o vendidas)');
   prod.setConditionalFormatRules([
     SpreadsheetApp.newConditionalFormatRule()
-      .whenFormulaSatisfied('=AND($J2<>"",$J2<0)')
+      .whenFormulaSatisfied('=AND($J2<>"",$J2<0,$K2=FALSE)')
       .setBackground('#f4c7c3').setFontColor('#a50e0e')
       .setRanges([prod.getRange(2, 1, n, COLS_PRODUCTOS.length)]).build(),
     SpreadsheetApp.newConditionalFormatRule()
@@ -305,13 +389,18 @@ function configurarPlanilla() {
   );
   ped.getRange('B2:B').setNumberFormat('dd/MM/yyyy HH:mm');
   ped.getRange('G2:H').setNumberFormat('$ #,##0');
-  var colores = { 'PENDIENTE_SEÑA': '#fff2cc', 'SEÑADO': '#d9ead3', 'ENTREGADO': '#cfe2f3', 'CANCELADO': '#f4cccc' };
+  var colores = {
+    'PENDIENTE_SEÑA': '#fff2cc', 'PAGO_INFORMADO': '#fce5cd', 'SEÑADO': '#d9ead3',
+    'ENTREGADO': '#cfe2f3', 'CANCELADO': '#f4cccc'
+  };
   ped.setConditionalFormatRules(Object.keys(colores).map(function (k) {
     return SpreadsheetApp.newConditionalFormatRule()
       .whenFormulaSatisfied('=$I2="' + k + '"')
       .setBackground(colores[k])
       .setRanges([ped.getRange('A2:J')]).build();
   }));
+  ped.getRange(1, 11).setNote('Clave para que solo el navegador que hizo el pedido pueda avisar el pago: no editar');
+  ped.hideColumns(11);
 
   var items = hoja_(ss, HOJA_ITEMS, COLS_ITEMS);
   items.getRange('G2:H').setNumberFormat('$ #,##0');
@@ -325,7 +414,7 @@ function configurarPlanilla() {
       ['CBU', ''],
       ['Titular', 'Club Atlético Compañía General'],
       ['Porcentaje_Seña', 50],
-      ['Horas_Vencimiento', 24],
+      ['Horas_Vencimiento', HORAS_VENCIMIENTO_DEFECTO],
       ['Email_Encargado', '']
     ]);
     cfg.getRange('A1:B1').setFontWeight('bold');
@@ -336,7 +425,7 @@ function configurarPlanilla() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'cancelarVencidos') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('cancelarVencidos').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('cancelarVencidos').timeBased().everyMinutes(15).create();
 
   // En un proyecto independiente onEdit no corre solo: se instala como trigger.
   if (!SpreadsheetApp.getActive()) {

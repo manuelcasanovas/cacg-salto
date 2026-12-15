@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PORCENTAJE_SENA_DEMO } from "./mock-productos";
+import { HORAS_VENCIMIENTO_DEMO, PORCENTAJE_SENA_DEMO } from "./mock-productos";
 import type { FilaProducto, LineaPedido, PedidoConfirmado } from "./tipos";
 
 z.config(z.locales.es());
@@ -33,6 +33,11 @@ export const PedidoSchema = z.object({
 });
 
 export type PedidoEntrada = z.infer<typeof PedidoSchema>;
+
+export const PagoSchema = z.object({
+  pedidoId: z.string().regex(/^(CACG|DEMO)-\d{4,}$/, "Pedido inválido"),
+  clave: z.string().regex(/^\w{16,64}$/, "Pedido inválido"),
+});
 
 /**
  * Réplica local de crearPedido_() del Apps Script, para modo demo (sin planilla).
@@ -75,6 +80,7 @@ export function calcularPedidoDemo(filas: FilaProducto[], body: PedidoEntrada): 
     alias: "ALIAS.DE.PRUEBA",
     cbu: "",
     titular: "Club Atlético Compañía General",
-    horasVencimiento: 24,
+    horasVencimiento: HORAS_VENCIMIENTO_DEMO,
+    claveWeb: "demo0000000000000000",
   };
 }

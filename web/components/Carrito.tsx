@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { carrito, useCarrito } from "@/lib/cart";
+import { CLUB } from "@/lib/club";
 import { pesos } from "@/lib/estado-stock";
-import type { PedidoConfirmado, PedidoError } from "@/lib/tipos";
-import { ultimoPedido, useUltimoPedido, type UltimoPedido } from "@/lib/ultimo-pedido";
+import type { PagoInformado, PedidoConfirmado, PedidoError } from "@/lib/tipos";
+import { ultimoPedido, useUltimoPedido, venceEl, type UltimoPedido } from "@/lib/ultimo-pedido";
 import { linkWhatsApp, mensajePedido } from "@/lib/whatsapp";
 import { FotoProducto } from "./FotoProducto";
 
@@ -15,11 +16,21 @@ function nuevaClave() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
+/** "15:40" si es hoy; "lunes 15/12 a las 09:10" si no. */
+function cuando(ms: number) {
+  const d = new Date(ms);
+  const hora = d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (d.toDateString() === new Date().toDateString()) return `las ${hora}`;
+  const dia = d.toLocaleDateString("es-AR", { weekday: "long", day: "2-digit", month: "2-digit" });
+  return `el ${dia} a las ${hora}`;
+}
+
 /**
  * @param porcentajeSena porcentaje configurado en la planilla. Si no se conoce, el monto
  *   de la seña se muestra recién al confirmar (lo calcula el Apps Script).
+ * @param horasVencimiento plazo para transferir y avisar la seña, si se conoce.
  */
-export function Carrito({ porcentajeSena }: { porcentajeSena?: number }) {
+export function Carrito({ porcentajeSena, horasVencimiento }: { porcentajeSena?: number; horasVencimiento?: number }) {
   const items = useCarrito();
   const ultimo = useUltimoPedido();
   const [verUltimo, setVerUltimo] = useState(false);
@@ -101,7 +112,10 @@ export function Carrito({ porcentajeSena }: { porcentajeSena?: number }) {
       {ultimo && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
           <span>
-            Tenés un pedido reciente: <strong>{ultimo.pedido.pedidoId}</strong>. Acordate de transferir la seña.
+            Tenés un pedido reciente: <strong>{ultimo.pedido.pedidoId}</strong>.{" "}
+            {ultimo.pagoInformado
+              ? "Ya nos avisaste el pago."
+              : `Acordate de transferir la seña y avisarnos antes de ${cuando(venceEl(ultimo))}.`}
           </span>
           <button type="button" onClick={() => setVerUltimo(true)} className="font-semibold underline">
             Ver datos de la seña
@@ -222,7 +236,9 @@ export function Carrito({ porcentajeSena }: { porcentajeSena?: number }) {
             {enviando ? "Enviando pedido…" : "Confirmar pedido"}
           </button>
           <p className="text-center text-xs text-tinta/60">
-            Después te mostramos los datos para transferir la seña y el botón para avisarnos por WhatsApp.
+            Después te mostramos los datos para transferir la seña. Tenés{" "}
+            {horasVencimiento ? `${horasVencimiento} horas` : "unas horas"} para transferir y avisarnos desde la web;
+            si no, el pedido se cancela solo.
           </p>
         </form>
       </div>
@@ -260,9 +276,48 @@ function PedidoListo({
   pedido,
   nombre,
   nroSocio,
+  fecha,
+  pagoInformado,
   onVolver,
 }: UltimoPedido & { onVolver?: () => void }) {
   const [copiado, setCopiado] = useState<string | null>(null);
+  const [avisando, setAvisando] = useState(false);
+  const [errorAviso, setErrorAviso] = useState<string | null>(null);
+  const vence = venceEl({ pedido, nombre, nroSocio, fecha });
+  // Se actualiza cada minuto para mostrar el aviso de vencido sin recargar.
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setAhora(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const vencido = !pagoInformado && ahora > vence;
+
+  async function avisarPago() {
+    if (!pedido.claveWeb) return;
+    const ok = window.confirm(
+      `¿Ya transferiste la seña de ${pesos(pedido.sena)}${pedido.alias ? ` al alias ${pedido.alias}` : ""}?`,
+    );
+    if (!ok) return;
+    setErrorAviso(null);
+    setAvisando(true);
+    try {
+      const res = await fetch("/api/pedido/pago", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pedidoId: pedido.pedidoId, clave: pedido.claveWeb }),
+      });
+      const data = (await res.json()) as PagoInformado | PedidoError;
+      if (!data.ok) {
+        setErrorAviso(data.error);
+        return;
+      }
+      ultimoPedido.marcarPagoInformado();
+    } catch {
+      setErrorAviso("No pudimos conectar. Revisá tu conexión y probá de nuevo.");
+    } finally {
+      setAvisando(false);
+    }
+  }
   const wa = linkWhatsApp(mensajePedido(pedido, nombre, nroSocio));
 
   async function copiar(valor: string) {
@@ -330,16 +385,62 @@ function PedidoListo({
         </dl>
       </div>
 
-      <p className="mt-4 rounded-lg border-l-4 border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
-        Tu pedido queda reservado una vez enviado el comprobante de seña dentro de las próximas{" "}
-        {pedido.horasVencimiento} hs. Pasado ese plazo se cancela automáticamente.
-      </p>
+      {pagoInformado ? (
+        <div className="mt-4 rounded-lg border-l-4 border-verde-500 bg-verde-100/60 p-4 text-sm text-verde-900" role="status">
+          <p className="font-semibold">✔ Nos avisaste el pago {cuando(pagoInformado)}.</p>
+          <p className="mt-1">
+            Tu pedido queda reservado y ya no se cancela solo. Verificamos la transferencia en el horario de la tienda (
+            {CLUB.tienda.horario}). Mandanos el comprobante por WhatsApp así lo encontramos más rápido.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div
+            className={`mt-4 rounded-lg border-l-4 p-4 text-sm ${
+              vencido ? "border-red-400 bg-red-50 text-red-900" : "border-amber-400 bg-amber-50 text-amber-900"
+            }`}
+          >
+            {vencido ? (
+              <p>
+                <strong>Se venció el plazo para avisar la seña.</strong> Si ya transferiste, tocá igual el botón; si el
+                pedido ya se canceló, escribinos por WhatsApp con el comprobante y lo reactivamos si queda stock.
+              </p>
+            ) : (
+              <>
+                <p className="font-semibold">
+                  Tenés hasta {cuando(vence)} ({pedido.horasVencimiento} hs) para transferir y avisarnos.
+                </p>
+                <p className="mt-1">
+                  Cuando transfieras, tocá <strong>“Ya transferí la seña”</strong>: tu pedido queda reservado hasta que
+                  verifiquemos el pago, aunque sea fuera del horario de la tienda. Si no nos avisás a tiempo, el pedido
+                  se cancela solo y las prendas vuelven a la venta.
+                </p>
+              </>
+            )}
+          </div>
+          {pedido.claveWeb && (
+            <button
+              type="button"
+              onClick={avisarPago}
+              disabled={avisando}
+              className="mt-6 w-full rounded-full bg-verde-800 px-6 py-3.5 font-semibold text-white transition hover:bg-verde-700 disabled:opacity-60"
+            >
+              {avisando ? "Avisando…" : "Ya transferí la seña"}
+            </button>
+          )}
+          {errorAviso && (
+            <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
+              {errorAviso}
+            </p>
+          )}
+        </>
+      )}
 
       <a
         href={wa}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-6 flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 py-3.5 font-semibold text-white hover:brightness-95"
+        className={`${pedido.claveWeb && !pagoInformado ? "mt-3" : "mt-6"} flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 py-3.5 font-semibold text-white hover:brightness-95`}
       >
         Enviar pedido y comprobante por WhatsApp
       </a>
@@ -361,13 +462,16 @@ function PedidoListo({
         <button
           type="button"
           onClick={() => {
-            if (window.confirm(`¿Ya enviaste el comprobante del pedido ${pedido.pedidoId}? Vas a dejar de ver estos datos.`)) {
+            const aviso = pagoInformado
+              ? `¿Ocultar los datos del pedido ${pedido.pedidoId}?`
+              : `Todavía no nos avisaste el pago del pedido ${pedido.pedidoId}. ¿Ocultar igual estos datos?`;
+            if (window.confirm(aviso)) {
               ultimoPedido.borrar();
             }
           }}
           className="text-tinta/60 hover:underline"
         >
-          Ya avisé, ocultar
+          Ocultar este pedido
         </button>
       </div>
     </div>

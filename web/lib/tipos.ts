@@ -58,6 +58,11 @@ export type PedidoConfirmado = {
   cbu: string;
   titular: string;
   horasVencimiento: number;
+  /** Clave del pedido para avisar el pago desde este navegador (falta en el modo demo antiguo). */
+  claveWeb?: string;
 };
+
+/** Respuesta de /api/pedido/pago. */
+export type PagoInformado = { ok: true; pedidoId: string; estado: string };
 
 export type PedidoError = { ok: false; error: string };

@@ -2,6 +2,8 @@ import type { FilaProducto } from "./tipos";
 
 /** Porcentaje de seña del modo demo (en producción sale de la pestaña Config). */
 export const PORCENTAJE_SENA_DEMO = 50;
+/** Horas para avisar la seña en el modo demo (en producción, Horas_Vencimiento de Config). */
+export const HORAS_VENCIMIENTO_DEMO = 3;
 
 /**
  * Catálogo de ejemplo para desarrollar sin la planilla (USE_MOCK=1 o sin APPS_SCRIPT_URL).
