@@ -31,7 +31,7 @@ var COLS_PRODUCTOS = [
 ];
 var COLS_PEDIDOS = [
   'Pedido_ID', 'Fecha', 'Nombre', 'Teléfono', 'N°_Socio', 'Socio_Verificado',
-  'Total', 'Seña', 'Estado', 'Notas', 'Clave_Web'
+  'Total', 'Seña', 'Estado', 'Notas', 'Clave_Web', 'Detalle', 'Items'
 ];
 var COLS_ITEMS = [
   'Pedido_ID', 'SKU', 'Producto', 'Talle', 'Personalización', 'Cantidad',
@@ -139,12 +139,13 @@ function crearPedido_(body) {
     var ss = libro_();
 
     var hojaPedidos = ss.getSheetByName(HOJA_PEDIDOS);
+    var hojaItems = ss.getSheetByName(HOJA_ITEMS);
+    var filaPedido = hojaPedidos.getLastRow() + 1;
     hojaPedidos.appendRow([
       pedidoId, new Date(), nombre, telefono, nroSocio, false, total, sena, 'PENDIENTE_SEÑA', notas, claveWeb
-    ]);
-    hojaPedidos.getRange(hojaPedidos.getLastRow(), 6).insertCheckboxes();
+    ].concat(formulasDetalle_(filaPedido, hojaItems.getSheetId())));
+    hojaPedidos.getRange(filaPedido, 6).insertCheckboxes();
 
-    var hojaItems = ss.getSheetByName(HOJA_ITEMS);
     var inicio = hojaItems.getLastRow() + 1;
     var filas = lineas.map(function (l, i) {
       var r = inicio + i;
@@ -229,6 +230,24 @@ function siguienteId_() {
   var n = Number(props.getProperty('ULTIMO_PEDIDO') || '0') + 1;
   props.setProperty('ULTIMO_PEDIDO', String(n));
   return 'CACG-' + ('0000' + n).slice(-4);
+}
+
+/**
+ * Fórmulas de las columnas Detalle e Items de la fila r de Pedidos.
+ * Detalle: "2x Camiseta Titular 2026 (L) [PRUEBA 10] | 1x Gorra Oficial", leído de Items,
+ * así que si se corrige un ítem a mano el detalle se actualiza solo.
+ * Items: enlace que salta a la primera fila del pedido en la pestaña Items.
+ */
+function formulasDetalle_(r, gidItems) {
+  var detalle =
+    '=IFERROR(ARRAYFORMULA(TEXTJOIN(" | ", TRUE, FILTER(' +
+      'Items!F$2:F & "x " & Items!C$2:C' +
+      ' & IF((Items!D$2:D = "") + (Items!D$2:D = "Único"), "", " (" & Items!D$2:D & ")")' +
+      ' & IF(Items!E$2:E = "", "", " [" & Items!E$2:E & "]"),' +
+    ' Items!A$2:A = A' + r + '))), "")';
+  var enlace =
+    '=IFERROR(HYPERLINK("#gid=' + gidItems + '&range=A" & MATCH(A' + r + ', Items!A:A, 0), "Ver ítems"), "")';
+  return [detalle, enlace];
 }
 
 function avisarEncargado_(config, id, nombre, telefono, socio, lineas, total, sena) {
@@ -397,12 +416,30 @@ function configurarPlanilla() {
     return SpreadsheetApp.newConditionalFormatRule()
       .whenFormulaSatisfied('=$I2="' + k + '"')
       .setBackground(colores[k])
-      .setRanges([ped.getRange('A2:J')]).build();
+      .setRanges([ped.getRange('A2:M')]).build();
   }));
   ped.getRange(1, 11).setNote('Clave para que solo el navegador que hizo el pedido pueda avisar el pago: no editar');
   ped.hideColumns(11);
+  ped.getRange('L2:L').setWrap(true);
+  ped.setColumnWidth(12, 360);
+  ped.getRange(1, 12, 1, 2).setNote('Se completa solo desde Items: no editar');
 
   var items = hoja_(ss, HOJA_ITEMS, COLS_ITEMS);
+
+  // Pedidos que ya existían antes de agregar Detalle e Items: se les cargan las fórmulas.
+  var ultimaPed = ped.getLastRow();
+  if (ultimaPed >= 2) {
+    var ids = ped.getRange(2, 1, ultimaPed - 1, 1).getValues();
+    var gid = items.getSheetId();
+    ped.getRange(2, 12, ids.length, 2).setFormulas(ids.map(function (fila, i) {
+      return fila[0] ? formulasDetalle_(i + 2, gid) : ['', ''];
+    }));
+    // Una versión anterior ponía Detalle en la columna K, que ahora es Clave_Web: se limpia.
+    var colK = ped.getRange(2, 11, ids.length, 1);
+    colK.getFormulas().forEach(function (f, i) {
+      if (/TEXTJOIN/i.test(f[0])) colK.getCell(i + 1, 1).clearContent();
+    });
+  }
   items.getRange('G2:H').setNumberFormat('$ #,##0');
   items.getRange(1, 9).setNote('Se copia sola desde Pedidos: no editar');
 

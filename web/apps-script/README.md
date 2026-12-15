@@ -32,6 +32,8 @@ La planilla de Google Sheets es el panel de administración de la tienda. Desde 
 > Cada vez que se modifique `Code.gs` hay que ir a **Implementar → Administrar implementaciones → editar → Versión: nueva**. Si no, la web sigue usando la versión vieja.
 >
 > **Actualización de diciembre 2026:** si la planilla ya estaba funcionando, pegar el `Code.gs` nuevo y publicar una versión nueva. Con eso la web muestra en el carrito el porcentaje de seña de la pestaña Config (antes mostraba siempre 50%) y un pedido que se reenvía por un corte de conexión ya no se graba dos veces. No hace falta volver a ejecutar `configurarPlanilla`.
+>
+> **Columnas Detalle e Items en Pedidos:** después de pegar el `Code.gs` nuevo y publicar la versión, ejecutar **una vez** `configurarPlanilla`. Agrega las dos columnas al final de Pedidos y las completa también en los pedidos viejos. Se puede volver a ejecutar sin riesgo: no borra pedidos, productos ni la Config, y no cambia la clave secreta.
 
 ## 2. Pestaña Productos (una fila por producto **y talle**)
 
@@ -64,7 +66,9 @@ Cada pedido de la web entra como una fila nueva en **PENDIENTE_SEÑA** (amarillo
 
 La columna **Clave_Web** está oculta: es la clave con la que solo el navegador que hizo el pedido puede avisar el pago. No se toca.
 
-La pestaña **Items** tiene una fila por prenda y copia sola el estado del pedido. No hace falta tocarla.
+Para saber qué compró cada uno no hace falta ir a otra pestaña: la columna **Detalle** muestra todo el pedido en una celda, por ejemplo `2x Camiseta Titular 2026 (L) [PRUEBA 10] | 1x Gorra Oficial` (entre corchetes, el nombre y número pedidos para estampar). La columna **Items** tiene un enlace "Ver ítems" que salta directo a la primera fila de ese pedido en la pestaña Items.
+
+La pestaña **Items** tiene una fila por prenda y copia sola el estado del pedido. No hace falta tocarla; si se corrige algo ahí (un talle, una cantidad), el Detalle de Pedidos se actualiza solo.
 
 ## 4. Cuánto tardan los cambios en verse en la web
 
