@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PORCENTAJE_SENA_DEMO } from "./mock-productos";
 import type { FilaProducto, LineaPedido, PedidoConfirmado } from "./tipos";
 
 z.config(z.locales.es());
@@ -24,6 +25,11 @@ export const PedidoSchema = z.object({
   notas: texto(300).optional().default(""),
   /** Honeypot: campo oculto que solo completan los bots. */
   website: z.string().max(0, "Pedido inválido").optional(),
+  /** Clave que genera el navegador por intento de compra: si se reenvía, no se duplica el pedido. */
+  idempotencia: z
+    .string()
+    .regex(/^[\w-]{8,64}$/, "Pedido inválido")
+    .optional(),
 });
 
 export type PedidoEntrada = z.infer<typeof PedidoSchema>;
@@ -63,8 +69,8 @@ export function calcularPedidoDemo(filas: FilaProducto[], body: PedidoEntrada): 
     pedidoId: `DEMO-${String(Math.floor(Math.random() * 9000) + 1000)}`,
     items,
     total,
-    sena: Math.ceil(total * 0.5),
-    porcentajeSena: 50,
+    sena: Math.ceil((total * PORCENTAJE_SENA_DEMO) / 100),
+    porcentajeSena: PORCENTAJE_SENA_DEMO,
     esSocio,
     alias: "ALIAS.DE.PRUEBA",
     cbu: "",

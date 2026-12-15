@@ -1,26 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { carrito, useCarrito } from "@/lib/cart";
 import { pesos } from "@/lib/estado-stock";
 import type { PedidoConfirmado, PedidoError } from "@/lib/tipos";
+import { ultimoPedido, useUltimoPedido, type UltimoPedido } from "@/lib/ultimo-pedido";
 import { linkWhatsApp, mensajePedido } from "@/lib/whatsapp";
 import { FotoProducto } from "./FotoProducto";
 
-type Confirmacion = { pedido: PedidoConfirmado; nombre: string; nroSocio: string };
+/** Clave única por intento de compra. randomUUID solo existe en contextos seguros (https o localhost). */
+function nuevaClave() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
 
-export function Carrito() {
+/**
+ * @param porcentajeSena porcentaje configurado en la planilla. Si no se conoce, el monto
+ *   de la seña se muestra recién al confirmar (lo calcula el Apps Script).
+ */
+export function Carrito({ porcentajeSena }: { porcentajeSena?: number }) {
   const items = useCarrito();
+  const ultimo = useUltimoPedido();
+  const [verUltimo, setVerUltimo] = useState(false);
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [nroSocio, setNroSocio] = useState("");
   const [notas, setNotas] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null);
+  // Se reutiliza la misma clave mientras no cambien los datos: si la respuesta se pierde y el
+  // comprador reintenta, el Apps Script devuelve el pedido ya creado en vez de duplicarlo.
+  const intento = useRef<{ payload: string; clave: string } | null>(null);
 
-  if (confirmacion) return <PedidoListo {...confirmacion} />;
+  if (ultimo && (items.length === 0 || verUltimo)) {
+    return (
+      <PedidoListo
+        {...ultimo}
+        onVolver={items.length > 0 ? () => setVerUltimo(false) : undefined}
+      />
+    );
+  }
 
   const esSocio = nroSocio.trim().length > 0;
   const total = items.reduce((s, i) => s + (esSocio ? i.precioSocio : i.precio) * i.cantidad, 0);
@@ -30,23 +50,28 @@ export function Carrito() {
     setError(null);
     setEnviando(true);
     const website = (new FormData(e.currentTarget).get("website") as string) ?? "";
+    const cuerpo = {
+      cliente: { nombre, telefono, nroSocio: nroSocio.trim() },
+      items: items.map((i) => ({ sku: i.sku, cantidad: i.cantidad, personalizacion: i.personalizacion ?? "" })),
+      notas,
+      website,
+    };
+    const payload = JSON.stringify(cuerpo);
+    if (intento.current?.payload !== payload) intento.current = { payload, clave: nuevaClave() };
     try {
       const res = await fetch("/api/pedido", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cliente: { nombre, telefono, nroSocio: nroSocio.trim() },
-          items: items.map((i) => ({ sku: i.sku, cantidad: i.cantidad, personalizacion: i.personalizacion ?? "" })),
-          notas,
-          website,
-        }),
+        body: JSON.stringify({ ...cuerpo, idempotencia: intento.current.clave }),
       });
+      // 502/504: no sabemos si el pedido llegó a grabarse, así que se conserva la clave para reintentar.
+      if (res.status !== 502 && res.status !== 504) intento.current = null;
       const data = (await res.json()) as PedidoConfirmado | PedidoError;
       if (!data.ok) {
         setError(data.error);
         return;
       }
-      setConfirmacion({ pedido: data, nombre, nroSocio: nroSocio.trim() });
+      ultimoPedido.guardar({ pedido: data, nombre, nroSocio: nroSocio.trim() });
       carrito.vaciar();
       window.scrollTo({ top: 0 });
     } catch {
@@ -73,6 +98,16 @@ export function Carrito() {
 
   return (
     <>
+      {ultimo && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+          <span>
+            Tenés un pedido reciente: <strong>{ultimo.pedido.pedidoId}</strong>. Acordate de transferir la seña.
+          </span>
+          <button type="button" onClick={() => setVerUltimo(true)} className="font-semibold underline">
+            Ver datos de la seña
+          </button>
+        </div>
+      )}
       <h1 className="mb-6 font-display text-4xl font-bold uppercase text-verde-900">Tu pedido</h1>
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
         <ul className="space-y-3">
@@ -163,10 +198,14 @@ export function Carrito() {
               <span>Total{esSocio && " (socio)"}</span>
               <span>{pesos(total)}</span>
             </div>
-            <div className="flex justify-between text-sm text-tinta/70">
-              <span>Seña 50% para reservar</span>
-              <span>{pesos(Math.ceil(total / 2))}</span>
-            </div>
+            {porcentajeSena ? (
+              <div className="flex justify-between text-sm text-tinta/70">
+                <span>Seña {porcentajeSena}% para reservar</span>
+                <span>{pesos(Math.ceil((total * porcentajeSena) / 100))}</span>
+              </div>
+            ) : (
+              <p className="text-sm text-tinta/70">El monto de la seña te lo mostramos al confirmar.</p>
+            )}
           </div>
 
           {error && (
@@ -217,13 +256,22 @@ function Campo({
   );
 }
 
-function PedidoListo({ pedido, nombre, nroSocio }: Confirmacion) {
+function PedidoListo({
+  pedido,
+  nombre,
+  nroSocio,
+  onVolver,
+}: UltimoPedido & { onVolver?: () => void }) {
   const [copiado, setCopiado] = useState<string | null>(null);
   const wa = linkWhatsApp(mensajePedido(pedido, nombre, nroSocio));
 
   async function copiar(valor: string) {
-    await navigator.clipboard.writeText(valor);
-    setCopiado(valor);
+    try {
+      await navigator.clipboard.writeText(valor);
+      setCopiado(valor);
+    } catch {
+      // Navegadores sin permiso de portapapeles: el dato queda a la vista para copiarlo a mano.
+    }
   }
 
   return (
@@ -300,9 +348,28 @@ function PedidoListo({ pedido, nombre, nroSocio }: Confirmacion) {
           Aplicamos el precio de socio. Lo verificamos al confirmar la seña.
         </p>
       )}
-      <Link href="/tienda" className="mt-4 block text-center text-sm font-semibold text-verde-700 hover:underline">
-        Seguir mirando la tienda
-      </Link>
+      <div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold text-verde-700">
+        {onVolver ? (
+          <button type="button" onClick={onVolver} className="hover:underline">
+            Volver al carrito
+          </button>
+        ) : (
+          <Link href="/tienda" className="hover:underline">
+            Seguir mirando la tienda
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm(`¿Ya enviaste el comprobante del pedido ${pedido.pedidoId}? Vas a dejar de ver estos datos.`)) {
+              ultimoPedido.borrar();
+            }
+          }}
+          className="text-tinta/60 hover:underline"
+        >
+          Ya avisé, ocultar
+        </button>
+      </div>
     </div>
   );
 }

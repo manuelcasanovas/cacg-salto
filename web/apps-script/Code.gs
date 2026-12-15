@@ -5,8 +5,11 @@
  * Ver apps-script/README.md para la puesta en marcha.
  *
  * Endpoints (Web App):
- *   GET  ?action=productos&secret=XXX   -> catálogo con stock disponible
- *   POST {secret, cliente, items, notas} -> crea un pedido en PENDIENTE_SEÑA
+ *   GET  ?action=productos&secret=XXX   -> catálogo con stock disponible y % de seña
+ *   POST {secret, cliente, items, notas, idempotencia} -> crea un pedido en PENDIENTE_SEÑA
+ *
+ * Los errores pensados para el comprador (sin stock, datos faltantes...) vuelven con
+ * cliente: true; el resto (clave incorrecta, fallas de Google) con cliente: false.
  */
 
 var HOJA_PRODUCTOS = 'Productos';
@@ -32,13 +35,17 @@ var COLS_ITEMS = [
 
 var FILAS_FORMULA = 300; // filas de Productos con fórmulas precargadas
 
+var CACHE_CATALOGO = 'catalogo';
+var CACHE_SEG_PEDIDO = 6 * 3600; // cuánto se recuerda un pedido por su clave de idempotencia (máx. de CacheService)
+
 // ---------------------------------------------------------------- HTTP
 
 function doGet(e) {
   try {
     validarSecreto_(e.parameter.secret);
     if (e.parameter.action === 'productos') {
-      return json_({ ok: true, productos: leerProductosCache_() });
+      var catalogo = leerCatalogoCache_();
+      return json_({ ok: true, productos: catalogo.productos, porcentajeSena: catalogo.porcentajeSena });
     }
     return json_({ ok: false, error: 'Acción desconocida' });
   } catch (err) {
@@ -52,7 +59,7 @@ function doPost(e) {
     validarSecreto_(body.secret);
     return json_(crearPedido_(body));
   } catch (err) {
-    return json_({ ok: false, error: String(err.message || err) });
+    return json_({ ok: false, error: String(err.message || err), cliente: !!err.cliente });
   }
 }
 
@@ -64,13 +71,24 @@ function crearPedido_(body) {
   var telefono = limpiar_(cliente.telefono, 30);
   var nroSocio = limpiar_(cliente.nroSocio, 20);
   var notas = limpiar_(body.notas, 300);
-  if (!nombre || !telefono) throw new Error('Faltan nombre o teléfono');
-  if (!Array.isArray(body.items) || body.items.length === 0) throw new Error('El carrito está vacío');
-  if (body.items.length > 30) throw new Error('Demasiados productos en un pedido');
+  var clave = /^[\w-]{8,64}$/.test(String(body.idempotencia || '')) ? 'pedido:' + body.idempotencia : '';
+  if (!nombre || !telefono) throw errorCliente_('Faltan nombre o teléfono');
+  if (!Array.isArray(body.items) || body.items.length === 0) throw errorCliente_('El carrito está vacío');
+  if (body.items.length > 30) throw errorCliente_('Demasiados productos en un pedido');
 
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(20000)) {
+    throw errorCliente_('Están entrando muchos pedidos a la vez. Probá de nuevo en un momento.');
+  }
   try {
+    // Reintento del mismo pedido (por ejemplo, se cortó la conexión antes de la respuesta):
+    // se devuelve el pedido ya creado en vez de duplicarlo.
+    var cache = CacheService.getScriptCache();
+    if (clave) {
+      var previo = cache.get(clave);
+      if (previo) return JSON.parse(previo);
+    }
+
     var productos = leerProductos_(); // datos frescos, sin caché
     var porSku = {};
     productos.forEach(function (p) { porSku[p.sku] = p; });
@@ -80,12 +98,12 @@ function crearPedido_(body) {
     var pedidoPorSku = {};
     body.items.forEach(function (it) {
       var p = porSku[String(it.sku)];
-      if (!p) throw new Error('Producto no disponible: ' + it.sku);
+      if (!p) throw errorCliente_('Producto no disponible: ' + it.sku);
       var cantidad = Math.floor(Number(it.cantidad));
-      if (!(cantidad >= 1 && cantidad <= 20)) throw new Error('Cantidad inválida para ' + p.producto);
+      if (!(cantidad >= 1 && cantidad <= 20)) throw errorCliente_('Cantidad inválida para ' + p.producto);
       pedidoPorSku[p.sku] = (pedidoPorSku[p.sku] || 0) + cantidad;
       if (!p.aPedido && pedidoPorSku[p.sku] > p.stock) {
-        throw new Error('Sin stock suficiente de ' + p.producto + ' talle ' + p.talle +
+        throw errorCliente_('Sin stock suficiente de ' + p.producto + ' talle ' + p.talle +
           ' (quedan ' + Math.max(p.stock, 0) + ')');
       }
       var precioUnit = esSocio && p.precioSocio > 0 ? p.precioSocio : p.precio;
@@ -102,7 +120,7 @@ function crearPedido_(body) {
 
     var config = leerConfig_();
     var total = lineas.reduce(function (s, l) { return s + l.subtotal; }, 0);
-    var porcentaje = Number(config.Porcentaje_Seña) || 50;
+    var porcentaje = porcentajeSena_(config);
     var sena = Math.ceil(total * porcentaje / 100);
     var pedidoId = siguienteId_();
     var ss = SpreadsheetApp.getActive();
@@ -122,9 +140,7 @@ function crearPedido_(body) {
     });
     hojaItems.getRange(inicio, 1, filas.length, COLS_ITEMS.length).setValues(filas);
 
-    avisarEncargado_(config, pedidoId, nombre, telefono, nroSocio, lineas, total, sena);
-
-    return {
+    var respuesta = {
       ok: true,
       pedidoId: pedidoId,
       items: lineas,
@@ -137,6 +153,15 @@ function crearPedido_(body) {
       titular: config.Titular || '',
       horasVencimiento: Number(config.Horas_Vencimiento) || 24
     };
+    if (clave) cache.put(clave, JSON.stringify(respuesta), CACHE_SEG_PEDIDO);
+
+    // El aviso va al final: si falla el mail, el pedido ya quedó grabado y recordado.
+    try {
+      avisarEncargado_(config, pedidoId, nombre, telefono, nroSocio, lineas, total, sena);
+    } catch (err) {
+      console.error('No se pudo avisar al encargado del pedido ' + pedidoId + ': ' + err);
+    }
+    return respuesta;
   } finally {
     lock.releaseLock();
   }
@@ -166,13 +191,18 @@ function avisarEncargado_(config, id, nombre, telefono, socio, lineas, total, se
 
 // ---------------------------------------------------------------- Lectura
 
-function leerProductosCache_() {
+function leerCatalogoCache_() {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('productos');
+  var hit = cache.get(CACHE_CATALOGO);
   if (hit) return JSON.parse(hit);
-  var productos = leerProductos_();
-  cache.put('productos', JSON.stringify(productos), 60);
-  return productos;
+  var catalogo = { productos: leerProductos_(), porcentajeSena: porcentajeSena_(leerConfig_()) };
+  cache.put(CACHE_CATALOGO, JSON.stringify(catalogo), 60);
+  return catalogo;
+}
+
+function porcentajeSena_(config) {
+  var n = Number(config.Porcentaje_Seña);
+  return n > 0 && n <= 100 ? n : 50;
 }
 
 function leerProductos_() {
@@ -229,12 +259,12 @@ function cancelarVencidos() {
       hoja.getRange(i + 1, 10).setValue(nota + 'Cancelado automático: sin seña en ' + horas + ' hs');
     }
   }
-  CacheService.getScriptCache().remove('productos');
+  CacheService.getScriptCache().remove(CACHE_CATALOGO);
 }
 
 /** Trigger simple: al editar la planilla, el catálogo se refresca en la web. */
 function onEdit() {
-  CacheService.getScriptCache().remove('productos');
+  CacheService.getScriptCache().remove(CACHE_CATALOGO);
 }
 
 // ---------------------------------------------------------------- Setup
@@ -333,6 +363,13 @@ function validarSecreto_(secret) {
 function limpiar_(v, max) {
   var s = String(v == null ? '' : v).trim().slice(0, max);
   return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+/** Error con un mensaje pensado para mostrarle al comprador. */
+function errorCliente_(mensaje) {
+  var err = new Error(mensaje);
+  err.cliente = true;
+  return err;
 }
 
 function json_(obj) {

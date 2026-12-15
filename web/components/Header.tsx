@@ -2,6 +2,7 @@ import Link from "next/link";
 import { NAV } from "@/lib/club";
 import { Escudo } from "./Escudo";
 import { CarritoBoton } from "./CarritoBoton";
+import { MenuMovil } from "./MenuMovil";
 
 export function Header() {
   return (
@@ -27,26 +28,7 @@ export function Header() {
           <CarritoBoton />
         </div>
 
-        <details className="group relative md:hidden">
-          <summary
-            className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-md hover:bg-verde-800 [&::-webkit-details-marker]:hidden"
-            aria-label="Abrir menú"
-          >
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            </svg>
-          </summary>
-          <nav
-            className="absolute right-0 mt-2 w-48 overflow-hidden rounded-lg bg-white text-verde-900 shadow-xl"
-            aria-label="Menú móvil"
-          >
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="block px-4 py-3 font-medium hover:bg-verde-100">
-                {n.label}
-              </Link>
-            ))}
-          </nav>
-        </details>
+        <MenuMovil />
       </div>
       <div className="franjas h-1.5 opacity-90" aria-hidden />
     </header>
