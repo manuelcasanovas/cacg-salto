@@ -123,7 +123,7 @@ function crearPedido_(body) {
     var porcentaje = porcentajeSena_(config);
     var sena = Math.ceil(total * porcentaje / 100);
     var pedidoId = siguienteId_();
-    var ss = SpreadsheetApp.getActive();
+    var ss = libro_();
 
     var hojaPedidos = ss.getSheetByName(HOJA_PEDIDOS);
     hojaPedidos.appendRow([
@@ -206,7 +206,7 @@ function porcentajeSena_(config) {
 }
 
 function leerProductos_() {
-  var hoja = SpreadsheetApp.getActive().getSheetByName(HOJA_PRODUCTOS);
+  var hoja = libro_().getSheetByName(HOJA_PRODUCTOS);
   var datos = hoja.getDataRange().getValues();
   var head = datos.shift();
   var c = {};
@@ -234,7 +234,7 @@ function leerProductos_() {
 }
 
 function leerConfig_() {
-  var hoja = SpreadsheetApp.getActive().getSheetByName(HOJA_CONFIG);
+  var hoja = libro_().getSheetByName(HOJA_CONFIG);
   var out = {};
   hoja.getDataRange().getValues().forEach(function (r) {
     if (r[0]) out[String(r[0]).trim()] = r[1];
@@ -249,7 +249,7 @@ function cancelarVencidos() {
   var config = leerConfig_();
   var horas = Number(config.Horas_Vencimiento) || 24;
   var limite = Date.now() - horas * 3600 * 1000;
-  var hoja = SpreadsheetApp.getActive().getSheetByName(HOJA_PEDIDOS);
+  var hoja = libro_().getSheetByName(HOJA_PEDIDOS);
   var datos = hoja.getDataRange().getValues();
   for (var i = 1; i < datos.length; i++) {
     var fecha = datos[i][1];
@@ -274,15 +274,16 @@ function onEdit() {
  * desplegables, colores, fórmulas de stock y el trigger horario.
  */
 function configurarPlanilla() {
-  var ss = SpreadsheetApp.getActive();
+  var ss = libro_();
 
   var prod = hoja_(ss, HOJA_PRODUCTOS, COLS_PRODUCTOS);
   var n = FILAS_FORMULA;
-  prod.getRange(2, 9, n, 1).setFormulaR1C1(
-    '=IF(RC1="","",SUMIFS(Items!C6:C6,Items!C2:C2,RC1,Items!C9:C9,"SEÑADO")' +
-    '+SUMIFS(Items!C6:C6,Items!C2:C2,RC1,Items!C9:C9,"ENTREGADO"))'
+  // Fórmula relativa a la fila 2: setFormula la ajusta sola en cada fila del rango.
+  prod.getRange(2, 9, n, 1).setFormula(
+    '=IF(A2="","",SUMIFS(Items!F:F,Items!B:B,A2,Items!I:I,"SEÑADO")' +
+    '+SUMIFS(Items!F:F,Items!B:B,A2,Items!I:I,"ENTREGADO"))'
   );
-  prod.getRange(2, 10, n, 1).setFormulaR1C1('=IF(RC1="","",RC8-RC9)');
+  prod.getRange(2, 10, n, 1).setFormula('=IF(A2="","",H2-I2)');
   prod.getRange(2, 11, n, 3).insertCheckboxes(); // A_Pedido, Personalizable, Activo
   prod.getRange(2, 6, n, 2).setNumberFormat('$ #,##0');
   prod.getRange(1, 9, 1, 2).setBackground('#d9ead3').setNote('Columna calculada: no editar');
@@ -337,6 +338,14 @@ function configurarPlanilla() {
   });
   ScriptApp.newTrigger('cancelarVencidos').timeBased().everyHours(1).create();
 
+  // En un proyecto independiente onEdit no corre solo: se instala como trigger.
+  if (!SpreadsheetApp.getActive()) {
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (t.getHandlerFunction() === 'onEdit') ScriptApp.deleteTrigger(t);
+    });
+    ScriptApp.newTrigger('onEdit').forSpreadsheet(ss).onEdit().create();
+  }
+
   if (!PropertiesService.getScriptProperties().getProperty('SECRET')) {
     var secreto = Utilities.getUuid().replace(/-/g, '');
     PropertiesService.getScriptProperties().setProperty('SECRET', secreto);
@@ -353,6 +362,19 @@ function hoja_(ss, nombre, columnas) {
 }
 
 // ---------------------------------------------------------------- Util
+
+/**
+ * La planilla del script. Si el script está vinculado (Extensiones > Apps Script)
+ * es la planilla activa; si es un proyecto independiente, se abre por el ID
+ * guardado en la propiedad SPREADSHEET_ID (Configuración del proyecto).
+ */
+function libro_() {
+  var ss = SpreadsheetApp.getActive();
+  if (ss) return ss;
+  var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!id) throw new Error('Falta la propiedad SPREADSHEET_ID (el script no está vinculado a la planilla)');
+  return SpreadsheetApp.openById(id);
+}
 
 function validarSecreto_(secret) {
   var esperado = PropertiesService.getScriptProperties().getProperty('SECRET');

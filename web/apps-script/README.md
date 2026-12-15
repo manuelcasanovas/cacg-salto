@@ -27,6 +27,8 @@ La planilla de Google Sheets es el panel de administración de la tienda. Desde 
    APPS_SCRIPT_SECRET=la-clave-del-paso-3
    ```
 
+> **Si `configurarPlanilla` falla con "Cannot read properties of null (reading 'getSheetByName')":** el script quedó como proyecto independiente, sin vincular a la planilla. Pasa si se lo crea desde script.google.com en vez de hacerlo desde Extensiones. Se arregla en **Configuración del proyecto → Propiedades de la secuencia de comandos**: agregar `SPREADSHEET_ID` con el ID de la planilla, que es la parte de su URL entre `/d/` y `/edit`. Después volver a ejecutar `configurarPlanilla`.
+
 > Cada vez que se modifique `Code.gs` hay que ir a **Implementar → Administrar implementaciones → editar → Versión: nueva**. Si no, la web sigue usando la versión vieja.
 >
 > **Actualización de diciembre 2026:** si la planilla ya estaba funcionando, pegar el `Code.gs` nuevo y publicar una versión nueva. Con eso la web muestra en el carrito el porcentaje de seña de la pestaña Config (antes mostraba siempre 50%) y un pedido que se reenvía por un corte de conexión ya no se graba dos veces. No hace falta volver a ejecutar `configurarPlanilla`.
