@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
       expire: 3600,
     },
   },
+  // La historia ahora es una sección del inicio: los enlaces viejos van ahí.
+  async redirects() {
+    return [{ source: "/historia", destination: "/#historia", permanent: true }];
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "drive.google.com" },

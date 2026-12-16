@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { Disciplinas } from "@/components/Disciplinas";
 import { Escudo } from "@/components/Escudo";
+import { Historia } from "@/components/Historia";
+import { Lagarto } from "@/components/Lagarto";
 import { Seccion } from "@/components/PageHero";
 import { CLUB } from "@/lib/club";
 
@@ -15,14 +18,14 @@ const accesos = [
     texto: "Sumate a la familia verdiblanca y accedé a beneficios exclusivos.",
   },
   {
-    href: "/historia",
+    href: "/#historia",
     titulo: "Más de 100 años",
     texto: "Desde los talleres del ferrocarril en 1922 hasta hoy. Conocé nuestra historia.",
   },
   {
     href: "/club",
-    titulo: "Disciplinas",
-    texto: "Fútbol de Primera, Sub-23, juveniles, infantiles y vóley.",
+    titulo: "El club",
+    texto: "La sede, el estadio y el camping. Conocé nuestras instalaciones.",
   },
 ];
 
@@ -63,18 +66,30 @@ export default function Home() {
               </Link>
             </div>
           </div>
-          <Escudo className="mx-auto h-56 w-56 drop-shadow-2xl md:h-72 md:w-72" />
+          {/* El drop-shadow va en el contenedor para que la sombra no gire con el escudo */}
+          <div className="mx-auto drop-shadow-2xl">
+            <Escudo
+              preload
+              sizes="(min-width: 768px) 288px, 224px"
+              className="h-56 w-56 rounded-full ring-2 ring-white/20 animate-[spin_12s_linear_infinite] motion-reduce:animate-none md:h-72 md:w-72"
+            />
+          </div>
         </div>
         <div className="franjas h-2" aria-hidden />
       </section>
 
+      <Disciplinas />
+
+      <div className="relative isolate overflow-hidden md:py-24">
+        {/* Silueta del lagarto, símbolo del club, como sombra de fondo */}
+        <Lagarto className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[190%] max-w-none -translate-x-1/2 -translate-y-1/2 rotate-[-90deg] md:rotate-[-6deg] text-verde-700 opacity-[0.11] md:h-[100%] md:w-auto" />
       <Seccion>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {accesos.map((a) => (
             <Link
               key={a.href}
               href={a.href}
-              className="group rounded-2xl border border-verde-100 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+              className="group rounded-2xl border border-verde-100 bg-white/85 p-6 shadow-sm backdrop-blur-[2px] transition hover:-translate-y-1 hover:shadow-lg"
             >
               <h2 className="font-display text-xl font-bold uppercase text-verde-900">{a.titulo}</h2>
               <p className="mt-2 text-sm text-tinta/70">{a.texto}</p>
@@ -85,6 +100,7 @@ export default function Home() {
           ))}
         </div>
       </Seccion>
+      </div>
 
       <section className="bg-white">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 text-center sm:grid-cols-3">
@@ -100,6 +116,8 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      <Historia />
 
       <Seccion titulo="Compañía Store">
         <div className="grid gap-6 rounded-2xl bg-verde-800 p-8 text-white md:grid-cols-2 md:items-center">

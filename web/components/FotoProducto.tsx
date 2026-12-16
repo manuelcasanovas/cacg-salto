@@ -23,7 +23,7 @@ export function FotoProducto({
           style={{ backgroundImage: "repeating-linear-gradient(90deg,#fff 0 30px,transparent 30px 60px)" }}
           aria-hidden
         />
-        <Escudo className="relative h-1/2 w-1/2 opacity-90" />
+        <Escudo sizes="200px" className="relative h-1/2 w-1/2 opacity-90" />
         {!compacto && (
           <span className="absolute bottom-3 text-xs uppercase tracking-widest text-verde-300">Foto próximamente</span>
         )}
