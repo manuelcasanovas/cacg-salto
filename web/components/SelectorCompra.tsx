@@ -13,7 +13,6 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
     producto.variantes.length === 1 ? producto.variantes[0].sku : null,
   );
   const [cantidad, setCantidad] = useState(1);
-  const [personalizacion, setPersonalizacion] = useState("");
   const [agregado, setAgregado] = useState(false);
 
   const variante = producto.variantes.find((v) => v.sku === sku);
@@ -29,14 +28,12 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
       nombre: producto.nombre,
       talle: variante.talle,
       cantidad,
-      personalizacion: personalizacion.trim() || undefined,
       precio: producto.precio,
       precioSocio: producto.precioSocio,
       imagen: producto.imagenes[0],
     });
     setAgregado(true);
     setCantidad(1);
-    setPersonalizacion("");
   }
 
   return (
@@ -83,21 +80,6 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
           )}
           {variante.aPedido && <span className="text-tinta/60">Se fabrica por tanda.</span>}
         </div>
-      )}
-
-      {producto.personalizable && (
-        <label className="block">
-          <span className="mb-2 block text-sm font-semibold uppercase tracking-wider text-verde-950">
-            Personalización <span className="font-normal normal-case text-tinta/50">(opcional)</span>
-          </span>
-          <input
-            value={personalizacion}
-            onChange={(e) => setPersonalizacion(e.target.value)}
-            maxLength={40}
-            placeholder="Ej: GARCÍA 10"
-            className="w-full rounded-lg border-2 border-verde-100 bg-white px-4 py-2.5 outline-none focus:border-verde-500"
-          />
-        </label>
       )}
 
       <div className="flex flex-wrap items-center gap-3">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { FotoProducto } from "@/components/FotoProducto";
+import { GaleriaFotos } from "@/components/GaleriaFotos";
 import { SelectorCompra } from "@/components/SelectorCompra";
 import { getProducto, getProductos, pesos } from "@/lib/sheets";
 
@@ -26,20 +26,7 @@ async function Detalle({ params }: Pick<PageProps<"/tienda/[slug]">, "params">) 
 
   return (
     <div className="grid gap-10 md:grid-cols-2">
-      <div className="space-y-3">
-        <div className="overflow-hidden rounded-2xl shadow-sm ring-1 ring-verde-100">
-          <FotoProducto src={p.imagenes[0]} alt={p.nombre} prioridad sizes="(max-width: 768px) 100vw, 50vw" />
-        </div>
-        {p.imagenes.length > 1 && (
-          <div className="grid grid-cols-4 gap-3">
-            {p.imagenes.slice(1, 5).map((src, i) => (
-              <div key={src} className="overflow-hidden rounded-lg ring-1 ring-verde-100">
-                <FotoProducto compacto src={src} alt={`${p.nombre} — foto ${i + 2}`} sizes="25vw" />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <GaleriaFotos imagenes={p.imagenes} nombre={p.nombre} />
 
       <div>
         <p className="font-display text-sm uppercase tracking-[0.25em] text-verde-500">{p.categoria}</p>
