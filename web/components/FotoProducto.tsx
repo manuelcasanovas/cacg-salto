@@ -17,10 +17,10 @@ export function FotoProducto({
 }) {
   if (!src) {
     return (
-      <div className="relative grid aspect-square w-full place-items-center overflow-hidden bg-verde-800">
+      <div className="relative grid aspect-square w-full place-items-center overflow-hidden bg-verde-950">
         <div
-          className="absolute inset-0 opacity-10"
-          style={{ backgroundImage: "repeating-linear-gradient(90deg,#fff 0 30px,transparent 30px 60px)" }}
+          className="absolute inset-0"
+          style={{ backgroundImage: "repeating-linear-gradient(90deg,var(--color-verde-escudo) 0 30px,transparent 30px 60px)" }}
           aria-hidden
         />
         <Escudo sizes="200px" className="relative h-1/2 w-1/2 opacity-90" />

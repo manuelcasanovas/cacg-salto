@@ -43,7 +43,7 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
     <div className="mt-8 space-y-6">
       {!unicoTalle && (
         <fieldset>
-          <legend className="mb-2 text-sm font-semibold uppercase tracking-wider text-verde-900">Talle</legend>
+          <legend className="mb-2 text-sm font-semibold uppercase tracking-wider text-verde-950">Talle</legend>
           <div className="flex flex-wrap gap-2">
             {producto.variantes.map((v) => {
               const est = estadoStock(v);
@@ -61,8 +61,8 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
                   aria-pressed={sku === v.sku}
                   className={`min-w-14 rounded-lg border-2 px-4 py-2.5 font-semibold transition ${
                     sku === v.sku
-                      ? "border-verde-800 bg-verde-800 text-white"
-                      : "border-verde-100 bg-white text-verde-900 hover:border-verde-500"
+                      ? "border-verde-950 bg-verde-950 text-white"
+                      : "border-verde-100 bg-white text-verde-950 hover:border-verde-500"
                   } disabled:cursor-not-allowed disabled:border-dashed disabled:bg-transparent disabled:text-tinta/30 disabled:line-through`}
                 >
                   {v.talle}
@@ -87,7 +87,7 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
 
       {producto.personalizable && (
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold uppercase tracking-wider text-verde-900">
+          <span className="mb-2 block text-sm font-semibold uppercase tracking-wider text-verde-950">
             Personalización <span className="font-normal normal-case text-tinta/50">(opcional)</span>
           </span>
           <input
@@ -105,7 +105,7 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
           <button
             type="button"
             onClick={() => setCantidad((c) => Math.max(1, c - 1))}
-            className="px-4 py-2.5 text-lg font-bold text-verde-800"
+            className="px-4 py-2.5 text-lg font-bold text-verde-950"
             aria-label="Restar uno"
           >
             −
@@ -116,7 +116,7 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
           <button
             type="button"
             onClick={() => setCantidad((c) => Math.min(Math.max(maximo, 1), c + 1))}
-            className="px-4 py-2.5 text-lg font-bold text-verde-800"
+            className="px-4 py-2.5 text-lg font-bold text-verde-950"
             aria-label="Sumar uno"
           >
             +
@@ -126,7 +126,7 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
           type="button"
           onClick={agregar}
           disabled={!variante || maximo < 1}
-          className="flex-1 rounded-full bg-verde-800 px-6 py-3.5 font-semibold text-white transition hover:bg-verde-700 disabled:cursor-not-allowed disabled:bg-tinta/20"
+          className="flex-1 rounded-full bg-verde-950 px-6 py-3.5 font-semibold text-white transition hover:bg-verde-escudo disabled:cursor-not-allowed disabled:bg-tinta/20"
         >
           {!variante ? "Elegí un talle" : maximo < 1 ? "Sin más stock disponible" : "Agregar al carrito"}
         </button>
@@ -137,7 +137,7 @@ export function SelectorCompra({ producto }: { producto: Producto }) {
       )}
 
       {agregado && (
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-verde-100 p-4 text-verde-900" role="status">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-verde-100 p-4 text-verde-950" role="status">
           <span>¡Agregado al carrito!</span>
           <Link href="/tienda/carrito" className="font-semibold underline">
             Ver carrito →

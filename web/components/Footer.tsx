@@ -50,7 +50,7 @@ export function Footer() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-verde-900 py-4 text-center text-xs text-verde-300">
+      <div className="border-t border-verde-escudo py-4 text-center text-xs text-verde-300">
         #cacgsalto · #daleverde 💚
       </div>
     </footer>

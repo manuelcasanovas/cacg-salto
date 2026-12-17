@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { CintaProductos } from "@/components/CintaProductos";
 import { Disciplinas } from "@/components/Disciplinas";
 import { Escudo } from "@/components/Escudo";
 import { Historia } from "@/components/Historia";
 import { Lagarto } from "@/components/Lagarto";
 import { Seccion } from "@/components/PageHero";
-import { CLUB } from "@/lib/club";
 
 const accesos = [
   {
@@ -22,20 +22,15 @@ const accesos = [
     titulo: "Más de 100 años",
     texto: "Desde los talleres del ferrocarril en 1922 hasta hoy. Conocé nuestra historia.",
   },
-  {
-    href: "/club",
-    titulo: "El club",
-    texto: "La sede, el estadio y el camping. Conocé nuestras instalaciones.",
-  },
 ];
 
 export default function Home() {
   return (
     <>
-      <section className="relative overflow-hidden bg-verde-900 text-white">
+      <section className="relative overflow-hidden bg-verde-950 text-white">
         <div
-          className="absolute inset-0 opacity-[0.06]"
-          style={{ backgroundImage: "repeating-linear-gradient(90deg,#fff 0 60px,transparent 60px 120px)" }}
+          className="absolute inset-0"
+          style={{ backgroundImage: "repeating-linear-gradient(90deg,var(--color-verde-escudo) 0 60px,transparent 60px 120px)" }}
           aria-hidden
         />
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-[1fr_auto] md:py-24">
@@ -54,7 +49,7 @@ export default function Home() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/tienda"
-                className="rounded-full bg-white px-6 py-3 font-semibold text-verde-900 transition hover:bg-verde-100"
+                className="rounded-full bg-white px-6 py-3 font-semibold text-verde-950 transition hover:bg-verde-100"
               >
                 Ir a la tienda
               </Link>
@@ -82,16 +77,16 @@ export default function Home() {
 
       <div className="relative isolate overflow-hidden md:py-24">
         {/* Silueta del lagarto, símbolo del club, como sombra de fondo */}
-        <Lagarto className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[190%] max-w-none -translate-x-1/2 -translate-y-1/2 rotate-[-90deg] md:rotate-[-6deg] text-verde-700 opacity-[0.11] md:h-[100%] md:w-auto" />
+        <Lagarto className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[190%] max-w-none -translate-x-1/2 -translate-y-1/2 rotate-[-90deg] md:rotate-[-6deg] text-verde-500 opacity-[0.35] md:h-[100%] md:w-auto" />
       <Seccion>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {accesos.map((a) => (
             <Link
               key={a.href}
               href={a.href}
               className="group rounded-2xl border border-verde-100 bg-white/85 p-6 shadow-sm backdrop-blur-[2px] transition hover:-translate-y-1 hover:shadow-lg"
             >
-              <h2 className="font-display text-xl font-bold uppercase text-verde-900">{a.titulo}</h2>
+              <h2 className="font-display text-xl font-bold uppercase text-verde-950">{a.titulo}</h2>
               <p className="mt-2 text-sm text-tinta/70">{a.texto}</p>
               <span className="mt-4 inline-block text-sm font-semibold text-verde-500 group-hover:translate-x-1 transition">
                 Ver más →
@@ -110,7 +105,7 @@ export default function Home() {
             ["100+", "Años de historia"],
           ].map(([n, l]) => (
             <div key={l}>
-              <p className="font-display text-5xl font-bold text-verde-800">{n}</p>
+              <p className="font-display text-5xl font-bold text-verde-950">{n}</p>
               <p className="mt-1 text-sm uppercase tracking-widest text-tinta/60">{l}</p>
             </div>
           ))}
@@ -119,26 +114,25 @@ export default function Home() {
 
       <Historia />
 
-      <Seccion titulo="Compañía Store">
-        <div className="grid gap-6 rounded-2xl bg-verde-800 p-8 text-white md:grid-cols-2 md:items-center">
+      <Seccion>
+        <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-lg">
+            <h2 className="font-display text-2xl font-bold uppercase text-verde-950 md:text-3xl">
+              <span className="mr-3 inline-block h-6 w-1.5 translate-y-0.5 bg-verde-500 align-baseline" aria-hidden />
+              Compañía Store
+            </h2>
+            <p className="mt-2 max-w-2xl text-lg text-tinta/80">
               La indumentaria oficial del club, ahora con pedidos online. Elegí tu talle, señá el 50% y retirá en la sede.
             </p>
-            <p className="mt-4 text-sm text-verde-300">
-              📍 {CLUB.tienda.direccion}
-              <br />🕐 {CLUB.tienda.horario}
-            </p>
           </div>
-          <div className="md:text-right">
-            <Link
-              href="/tienda"
-              className="inline-block rounded-full bg-white px-6 py-3 font-semibold text-verde-900 hover:bg-verde-100"
-            >
-              Ver catálogo
-            </Link>
-          </div>
+          <Link
+            href="/tienda"
+            className="inline-block shrink-0 self-start rounded-full bg-verde-950 px-6 py-3 font-semibold text-white transition hover:bg-verde-escudo md:self-auto"
+          >
+            Ver catálogo
+          </Link>
         </div>
+        <CintaProductos />
       </Seccion>
     </>
   );

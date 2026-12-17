@@ -76,7 +76,7 @@ export function Historia() {
       <div className="mx-auto flex max-w-6xl items-end justify-between gap-4 px-4">
         <div>
           <p className="font-display text-sm uppercase tracking-[0.3em] text-verde-500">#HistoriaLagarta</p>
-          <h2 className="font-display text-2xl font-bold uppercase text-verde-900 md:text-3xl">Nuestra historia</h2>
+          <h2 className="font-display text-2xl font-bold uppercase text-verde-950 md:text-3xl">Nuestra historia</h2>
         </div>
         <div className="flex shrink-0 gap-2">
           {([-1, 1] as const).map((d) => (
@@ -86,7 +86,7 @@ export function Historia() {
               onClick={() => mover(d)}
               disabled={d < 0 ? enInicio : enFinal}
               aria-label={d < 0 ? "Ver hitos anteriores" : "Ver hitos siguientes"}
-              className="grid h-10 w-10 place-items-center rounded-full border-2 border-verde-800 text-verde-800 transition hover:bg-verde-800 hover:text-white disabled:pointer-events-none disabled:opacity-30"
+              className="grid h-10 w-10 place-items-center rounded-full border-2 border-verde-950 text-verde-950 transition hover:bg-verde-950 hover:text-white disabled:pointer-events-none disabled:opacity-30"
             >
               {d < 0 ? "←" : "→"}
             </button>
@@ -104,12 +104,12 @@ export function Historia() {
             {/* Tramo de la línea y punto del hito */}
             <span className="absolute left-0 right-[-1rem] top-2.5 h-0.5 bg-verde-300" aria-hidden />
             <span
-              className="absolute left-0 top-1 h-4 w-4 rounded-full border-[3px] border-crema bg-verde-700"
+              className="absolute left-0 top-1 h-4 w-4 rounded-full border-[3px] border-crema bg-verde-escudo"
               aria-hidden
             />
             <div className="h-full rounded-2xl border border-verde-100 bg-white p-5 shadow-sm">
               <p className="font-display text-sm uppercase tracking-widest text-verde-500">{h.fecha}</p>
-              <h3 className="font-display text-lg font-bold uppercase text-verde-900">{h.titulo}</h3>
+              <h3 className="font-display text-lg font-bold uppercase text-verde-950">{h.titulo}</h3>
               <p className="mt-1 text-sm text-tinta/75">{h.texto}</p>
             </div>
           </li>
@@ -122,7 +122,7 @@ export function Historia() {
           href={CLUB.links.historiaLagarta}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-semibold text-verde-700 underline-offset-2 hover:underline"
+          className="font-semibold text-verde-escudo underline-offset-2 hover:underline"
         >
           Leé la historia completa
         </a>{" "}
@@ -131,7 +131,7 @@ export function Historia() {
           href={CLUB.links.fotosCentenario}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-semibold text-verde-700 underline-offset-2 hover:underline"
+          className="font-semibold text-verde-escudo underline-offset-2 hover:underline"
         >
           fotos del centenario
         </a>

@@ -47,16 +47,16 @@ export default function SociosPage() {
         <div className="grid gap-5 md:grid-cols-3">
           {pasos.map((p) => (
             <div key={p.n} className="flex flex-col rounded-2xl bg-white p-6 shadow-sm ring-1 ring-verde-100">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-verde-800 font-display text-lg font-bold text-white">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-verde-950 font-display text-lg font-bold text-white">
                 {p.n}
               </span>
-              <h3 className="mt-4 font-display text-xl font-bold uppercase text-verde-900">{p.titulo}</h3>
+              <h3 className="mt-4 font-display text-xl font-bold uppercase text-verde-950">{p.titulo}</h3>
               <p className="mt-1 flex-1 text-sm text-tinta/75">{p.texto}</p>
               <a
                 href={p.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-5 inline-block self-start rounded-full bg-verde-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-verde-700"
+                className="mt-5 inline-block self-start rounded-full bg-verde-950 px-5 py-2.5 text-sm font-semibold text-white hover:bg-verde-escudo"
               >
                 {p.cta} →
               </a>

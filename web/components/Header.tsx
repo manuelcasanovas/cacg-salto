@@ -6,7 +6,7 @@ import { MenuMovil } from "./MenuMovil";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-40 bg-verde-900 text-white shadow-md">
+    <header className="sticky top-0 z-40 bg-verde-950 text-white shadow-md">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
         <Link href="/" className="flex min-w-0 items-center gap-3">
           <Escudo className="h-11 w-11 shrink-0" />

@@ -43,7 +43,7 @@ async function Detalle({ params }: Pick<PageProps<"/tienda/[slug]">, "params">) 
 
       <div>
         <p className="font-display text-sm uppercase tracking-[0.25em] text-verde-500">{p.categoria}</p>
-        <h1 className="mt-1 font-display text-4xl font-bold uppercase text-verde-900">{p.nombre}</h1>
+        <h1 className="mt-1 font-display text-4xl font-bold uppercase text-verde-950">{p.nombre}</h1>
         <p className="mt-4 text-3xl font-bold">{pesos(p.precio)}</p>
         {p.precioSocio < p.precio && (
           <p className="font-semibold text-verde-500">
@@ -61,7 +61,7 @@ async function Detalle({ params }: Pick<PageProps<"/tienda/[slug]">, "params">) 
 export default function ProductoPage(props: PageProps<"/tienda/[slug]">) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <Link href="/tienda" className="mb-6 inline-block text-sm font-semibold text-verde-700 hover:underline">
+      <Link href="/tienda" className="mb-6 inline-block text-sm font-semibold text-verde-escudo hover:underline">
         ← Volver a la tienda
       </Link>
       <Suspense fallback={<div className="h-[32rem] animate-pulse rounded-2xl bg-verde-100" />}>

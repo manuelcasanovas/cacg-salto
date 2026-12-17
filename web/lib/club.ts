@@ -32,7 +32,6 @@ export const CLUB = {
 
 export const NAV = [
   { href: "/", label: "Inicio" },
-  { href: "/club", label: "El club" },
   { href: "/#historia", label: "Historia" },
   { href: "/socios", label: "Socios" },
   { href: "/tienda", label: "Tienda" },

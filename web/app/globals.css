@@ -1,11 +1,10 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-verde-950: #0b2a20;
-  --color-verde-900: #123a2c;
-  --color-verde-800: #1a4c3a;
-  --color-verde-700: #22604a;
-  --color-verde-500: #2f8a5f;
+  /* Paleta del club: un verde principal, el del escudo como segundo, y tres de apoyo */
+  --color-verde-950: #0b2a20; /* principal: fondos oscuros, botones, títulos */
+  --color-verde-escudo: #1b3a24; /* el del escudo: franjas, hover, links */
+  --color-verde-500: #2f8a5f; /* acento: marcas y detalles chicos */
   --color-verde-300: #8cc9a6;
   --color-verde-100: #e5f2ea;
   --color-crema: #f7f5ef;
@@ -31,9 +30,22 @@ body {
 .franjas {
   background-image: repeating-linear-gradient(
     90deg,
-    var(--color-verde-800) 0 24px,
+    var(--color-verde-950) 0 24px,
     #ffffff 24px 48px
   );
+}
+
+/* Cinta de productos de la home: desplazamiento lento y continuo */
+@keyframes cinta-corre {
+  to {
+    transform: translateX(calc(-50% - 0.5rem));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cinta {
+    animation: cinta-corre 45s linear infinite;
+  }
 }
 
 /* Hitos de la historia: aparecen suavemente al entrar en la línea de tiempo */

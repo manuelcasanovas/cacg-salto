@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 
 export function PageHero({ kicker, titulo, children }: { kicker: string; titulo: string; children?: ReactNode }) {
   return (
-    <section className="relative overflow-hidden bg-verde-800 text-white">
+    <section className="relative overflow-hidden bg-verde-950 text-white">
       <div
-        className="absolute inset-0 opacity-[0.07]"
+        className="absolute inset-0"
         style={{
-          backgroundImage: "repeating-linear-gradient(90deg,#fff 0 40px,transparent 40px 80px)",
+          backgroundImage: "repeating-linear-gradient(90deg,var(--color-verde-escudo) 0 40px,transparent 40px 80px)",
         }}
         aria-hidden
       />
@@ -23,7 +23,7 @@ export function Seccion({ titulo, children, id }: { titulo?: string; children: R
   return (
     <section id={id} className="mx-auto max-w-6xl px-4 py-12">
       {titulo && (
-        <h2 className="mb-6 font-display text-2xl font-bold uppercase text-verde-900 md:text-3xl">
+        <h2 className="mb-6 font-display text-2xl font-bold uppercase text-verde-950 md:text-3xl">
           <span className="mr-3 inline-block h-6 w-1.5 translate-y-0.5 bg-verde-500 align-baseline" aria-hidden />
           {titulo}
         </h2>

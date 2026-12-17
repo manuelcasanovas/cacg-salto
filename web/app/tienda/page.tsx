@@ -52,7 +52,7 @@ async function Catalogo() {
           <a
             key={c}
             href={`#${slugCategoria(c)}`}
-            className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-verde-800 ring-1 ring-verde-100 hover:bg-verde-100"
+            className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-verde-950 ring-1 ring-verde-100 hover:bg-verde-100"
           >
             {c}
           </a>
@@ -60,7 +60,7 @@ async function Catalogo() {
       </nav>
       {categorias.map((c) => (
         <div key={c} id={slugCategoria(c)} className="mb-12 scroll-mt-24">
-          <h2 className="mb-5 font-display text-2xl font-bold uppercase text-verde-900">{c}</h2>
+          <h2 className="mb-5 font-display text-2xl font-bold uppercase text-verde-950">{c}</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {productos
               .filter((p) => p.categoria === c)
@@ -73,7 +73,7 @@ async function Catalogo() {
                   <FotoProducto src={p.imagenes[0]} alt={p.nombre} />
                   <div className="p-5">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-display text-lg font-bold uppercase leading-tight text-verde-900">
+                      <h3 className="font-display text-lg font-bold uppercase leading-tight text-verde-950">
                         {p.nombre}
                       </h3>
                       <EtiquetaStock estado={estadoProducto(p)} />
@@ -120,11 +120,11 @@ export default function TiendaPage() {
             ["3", "Retirá en la sede", CLUB.tienda.horario],
           ].map(([n, t, d]) => (
             <li key={n} className="flex gap-3">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-verde-800 font-bold text-white">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-verde-950 font-bold text-white">
                 {n}
               </span>
               <span>
-                <strong className="block text-verde-900">{t}</strong>
+                <strong className="block text-verde-950">{t}</strong>
                 <span className="text-tinta/70">{d}</span>
               </span>
             </li>

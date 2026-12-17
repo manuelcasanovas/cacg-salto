@@ -38,7 +38,7 @@ export function MenuMovil() {
   return (
     <details ref={ref} className="group relative md:hidden">
       <summary
-        className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-md hover:bg-verde-800 [&::-webkit-details-marker]:hidden"
+        className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-md hover:bg-verde-escudo [&::-webkit-details-marker]:hidden"
         aria-label="Abrir menú"
       >
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -46,7 +46,7 @@ export function MenuMovil() {
         </svg>
       </summary>
       <nav
-        className="absolute right-0 mt-2 w-48 overflow-hidden rounded-lg bg-white text-verde-900 shadow-xl"
+        className="absolute right-0 mt-2 w-48 overflow-hidden rounded-lg bg-white text-verde-950 shadow-xl"
         aria-label="Menú móvil"
       >
         {NAV.map((n) => (

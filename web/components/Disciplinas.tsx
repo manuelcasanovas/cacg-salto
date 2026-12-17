@@ -64,7 +64,7 @@ const disciplinas: Disciplina[] = [
 export function Disciplinas() {
   return (
     <section id="disciplinas" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12">
-      <h2 className="mb-6 font-display text-2xl font-bold uppercase text-verde-900 md:text-3xl">
+      <h2 className="mb-6 font-display text-2xl font-bold uppercase text-verde-950 md:text-3xl">
         <span className="mr-3 inline-block h-6 w-1.5 translate-y-0.5 bg-verde-500 align-baseline" aria-hidden />
         Disciplinas
       </h2>
@@ -76,7 +76,7 @@ export function Disciplinas() {
             href={d.href}
             target="_blank"
             rel="noopener noreferrer"
-            className={`group relative isolate flex flex-col justify-end overflow-hidden rounded-2xl bg-verde-900 shadow-[0_0_0_1px_rgba(0,0,0,.04),0_2px_4px_rgba(0,0,0,.06),0_12px_24px_rgba(0,0,0,.08)] ${d.celda}`}
+            className={`group relative isolate flex flex-col justify-end overflow-hidden rounded-2xl bg-verde-950 shadow-[0_0_0_1px_rgba(0,0,0,.04),0_2px_4px_rgba(0,0,0,.06),0_12px_24px_rgba(0,0,0,.08)] ${d.celda}`}
           >
             {d.esLogo ? (
               <div className="absolute inset-0 -z-10 grid place-items-center pb-24">
