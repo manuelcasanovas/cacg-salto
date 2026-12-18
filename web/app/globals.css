@@ -14,7 +14,8 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  /* La barra de navegación va fija arriba: los anclas (#historia) no quedan tapados */
+  scroll-padding-top: 72px;
 }
 
 body {
@@ -33,6 +34,30 @@ body {
     var(--color-verde-950) 0 24px,
     #ffffff 24px 48px
   );
+}
+
+/* Foto de producto cargando: un brillo suave que recorre el recuadro */
+@keyframes brillo-carga {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.cargando-foto::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: brillo-carga 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cargando-foto::after {
+    animation: none;
+  }
 }
 
 /* Cinta de productos de la home: desplazamiento lento y continuo */

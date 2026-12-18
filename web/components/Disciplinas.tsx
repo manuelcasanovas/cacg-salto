@@ -36,7 +36,7 @@ const disciplinas: Disciplina[] = [
     cuenta: "@juveniles_cacg",
     foto: juveniles,
     celda: "md:col-span-2",
-    encuadre: "object-[50%_30%]",
+    encuadre: "object-[50%_38%]",
   },
   {
     nombre: "Infantiles",
@@ -54,8 +54,7 @@ const disciplinas: Disciplina[] = [
     cuenta: "@cacg.voley",
     foto: voley,
     celda: "",
-    encuadre: "",
-    esLogo: true,
+    encuadre: "object-[50%_30%]",
   },
 ];
 
@@ -63,7 +62,7 @@ const disciplinas: Disciplina[] = [
 // sube y aparece el enlace a Instagram (en pantallas táctiles se ve siempre).
 export function Disciplinas() {
   return (
-    <section id="disciplinas" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12">
+    <section id="disciplinas" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-12 pt-4">
       <h2 className="mb-6 font-display text-2xl font-bold uppercase text-verde-950 md:text-3xl">
         <span className="mr-3 inline-block h-6 w-1.5 translate-y-0.5 bg-verde-500 align-baseline" aria-hidden />
         Disciplinas

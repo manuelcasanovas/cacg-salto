@@ -27,7 +27,7 @@ async function getCatalogo(): Promise<Catalogo> {
   const url = new URL(process.env.APPS_SCRIPT_URL!);
   url.searchParams.set("action", "productos");
   url.searchParams.set("secret", process.env.APPS_SCRIPT_SECRET ?? "");
-  const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(15_000) });
+  const res = await pedirConReintento(url);
   if (!res.ok) throw new Error(`Apps Script respondió ${res.status}`);
   const data = (await res.json()) as {
     ok: boolean;
@@ -44,6 +44,21 @@ async function getCatalogo(): Promise<Catalogo> {
     porcentajeSena: pct > 0 && pct <= 100 ? pct : undefined,
     horasVencimiento: horas > 0 ? horas : undefined,
   };
+}
+
+/**
+ * Pide el catálogo al Apps Script. Si la conexión con Google falla o tarda demasiado
+ * (pasa de vez en cuando), reintenta una vez antes de darse por vencido.
+ */
+async function pedirConReintento(url: URL): Promise<Response> {
+  for (let intento = 1; ; intento++) {
+    try {
+      return await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(12_000) });
+    } catch (e) {
+      if (intento >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 800));
+    }
+  }
 }
 
 /** Filas crudas de la pestaña Productos. */

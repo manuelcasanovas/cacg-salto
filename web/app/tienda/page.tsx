@@ -16,7 +16,8 @@ async function Catalogo() {
   try {
     productos = await getProductos();
   } catch (e) {
-    console.error("Catálogo no disponible:", e);
+    // warn y no error: es una falla de red pasajera que ya se le explica al visitante
+    console.warn("Catálogo no disponible:", e);
     return (
       <p className="rounded-xl bg-amber-50 p-6 text-amber-900">
         El catálogo no está disponible en este momento. Probá en unos minutos o escribinos por{" "}
@@ -48,7 +49,7 @@ function CatalogoCargando() {
 export default function TiendaPage() {
   return (
     <>
-      <PageHero kicker="Compañía Store" titulo="Tienda oficial">
+      <PageHero kicker="Compañía Store" titulo="Tienda oficial" foto="/hero.webp">
         Elegí tu talle, confirmá el pedido y señá el 50% por transferencia. Retirás en {CLUB.tienda.direccion}.
       </PageHero>
 

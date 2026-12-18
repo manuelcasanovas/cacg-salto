@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { NAV } from "@/lib/club";
+import { BarraNav } from "./BarraNav";
 import { Escudo } from "./Escudo";
 import { CarritoBoton } from "./CarritoBoton";
 import { MenuMovil } from "./MenuMovil";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-40 bg-verde-950 text-white shadow-md">
+    <BarraNav>
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
         <Link href="/" className="flex min-w-0 items-center gap-3">
           <Escudo className="h-11 w-11 shrink-0" />
@@ -16,9 +17,13 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="ml-auto hidden items-center gap-6 text-sm font-medium md:flex" aria-label="Principal">
+        <nav className="ml-auto hidden items-center gap-7 text-sm font-medium md:flex" aria-label="Principal">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="transition hover:text-verde-300">
+            <Link
+              key={n.href}
+              href={n.href}
+              className="relative py-1 text-white/75 transition-colors hover:text-white after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-white/80 after:transition-transform after:duration-300 hover:after:scale-x-100"
+            >
               {n.label}
             </Link>
           ))}
@@ -30,7 +35,6 @@ export function Header() {
 
         <MenuMovil />
       </div>
-      <div className="franjas h-1.5 opacity-90" aria-hidden />
-    </header>
+    </BarraNav>
   );
 }

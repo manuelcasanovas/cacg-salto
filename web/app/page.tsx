@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { CintaProductos } from "@/components/CintaProductos";
 import { Disciplinas } from "@/components/Disciplinas";
@@ -27,29 +28,28 @@ const accesos = [
 export default function Home() {
   return (
     <>
-      <section className="relative overflow-hidden bg-verde-950 text-white">
+      <section className="relative flex min-h-svh flex-col overflow-hidden bg-verde-950 text-white">
+        {/* Foto de la bandera del club a pantalla completa */}
+        <Image src="/hero.webp" alt="" fill priority sizes="100vw" className="object-cover" />
+        {/* Franjas verdes suaves por encima y un velo oscuro para que se lea el texto */}
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 opacity-30"
           style={{ backgroundImage: "repeating-linear-gradient(90deg,var(--color-verde-escudo) 0 60px,transparent 60px 120px)" }}
           aria-hidden
         />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-[1fr_auto] md:py-24">
+        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-verde-950/40 to-verde-950/80" aria-hidden />
+        <div className="relative mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-4 pb-16 pt-28 md:grid-cols-[1fr_auto] md:pt-24">
           <div>
-            <p className="font-display text-sm uppercase tracking-[0.3em] text-verde-300">
-              Salto · Buenos Aires · Desde 1922
-            </p>
-            <h1 className="mt-3 font-display text-5xl font-bold uppercase leading-none md:text-7xl">
+            <p className="font-display text-sm uppercase tracking-[0.3em] text-verde-300">Desde 1922</p>
+            <h1 className="mt-6 -ml-[0.05em] font-display text-5xl font-bold uppercase leading-none md:text-7xl">
               Club Atlético
               <br />
               <span className="text-verde-300">Compañía</span> General
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-verde-100">
-              Compañía se lleva en la piel. Más de un siglo de fútbol, barrio y familia verdiblanca.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
                 href="/tienda"
-                className="rounded-full bg-white px-6 py-3 font-semibold text-verde-950 transition hover:bg-verde-100"
+                className="rounded-full border-2 border-white bg-white px-6 py-3 font-semibold text-verde-950 transition hover:bg-verde-100"
               >
                 Ir a la tienda
               </Link>
@@ -70,21 +70,19 @@ export default function Home() {
             />
           </div>
         </div>
-        <div className="franjas h-2" aria-hidden />
+        <div className="franjas relative h-2" aria-hidden />
       </section>
 
-      <Disciplinas />
-
-      <div className="relative isolate overflow-hidden md:py-24">
+      <div className="relative isolate overflow-hidden py-12">
         {/* Silueta del lagarto, símbolo del club, como sombra de fondo */}
-        <Lagarto className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[190%] max-w-none -translate-x-1/2 -translate-y-1/2 rotate-[-90deg] md:rotate-[-6deg] text-verde-500 opacity-[0.35] md:h-[100%] md:w-auto" />
-      <Seccion>
+        <Lagarto className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[190%] max-w-none -translate-x-1/2 -translate-y-[42%] rotate-[-90deg] md:rotate-[-6deg] text-verde-500 opacity-50 md:h-[115%] md:w-auto" />
+      <section className="mx-auto max-w-6xl px-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {accesos.map((a) => (
             <Link
               key={a.href}
               href={a.href}
-              className="group rounded-2xl border border-verde-100 bg-white/85 p-6 shadow-sm backdrop-blur-[2px] transition hover:-translate-y-1 hover:shadow-lg"
+              className="group rounded-2xl border border-verde-100 bg-white/60 p-6 shadow-sm backdrop-blur-[1px] transition hover:-translate-y-1 hover:shadow-lg"
             >
               <h2 className="font-display text-xl font-bold uppercase text-verde-950">{a.titulo}</h2>
               <p className="mt-2 text-sm text-tinta/70">{a.texto}</p>
@@ -94,8 +92,10 @@ export default function Home() {
             </Link>
           ))}
         </div>
-      </Seccion>
+      </section>
       </div>
+
+      <Disciplinas />
 
       <section className="bg-white">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 text-center sm:grid-cols-3">

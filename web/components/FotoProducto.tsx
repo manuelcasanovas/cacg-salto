@@ -1,7 +1,14 @@
+"use client";
+
 import Image from "next/image";
+import { useState } from "react";
 import { Escudo } from "./Escudo";
 
-/** Foto del producto o, si todavía no tiene, un placeholder con el escudo. */
+/**
+ * Foto del producto o, si todavía no tiene, un placeholder con el escudo.
+ * Mientras la foto carga se ve un brillo que recorre el recuadro; al llegar,
+ * aparece suavemente (de desenfocada a nítida) en vez de saltar de golpe.
+ */
 export function FotoProducto({
   src,
   alt,
@@ -15,6 +22,8 @@ export function FotoProducto({
   sizes?: string;
   compacto?: boolean;
 }) {
+  const [cargada, setCargada] = useState(false);
+
   if (!src) {
     return (
       <div className="relative grid aspect-square w-full place-items-center overflow-hidden bg-verde-950">
@@ -31,8 +40,19 @@ export function FotoProducto({
     );
   }
   return (
-    <div className="relative aspect-square w-full overflow-hidden bg-white">
-      <Image src={src} alt={alt} fill sizes={sizes} className="object-cover" priority={prioridad} />
+    <div className={`relative aspect-square w-full overflow-hidden bg-verde-100 ${cargada ? "" : "cargando-foto"}`}>
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes={sizes}
+        priority={prioridad}
+        onLoad={() => setCargada(true)}
+        onError={() => setCargada(true)}
+        className={`object-cover transition-[opacity,filter,transform] duration-700 ease-out motion-reduce:transition-none ${
+          cargada ? "scale-100 opacity-100 blur-0" : "scale-[1.03] opacity-0 blur-md"
+        }`}
+      />
     </div>
   );
 }
